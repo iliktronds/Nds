@@ -1111,13 +1111,23 @@
         const deviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
         let lastSyncId = '';
         let shopRef = null;
+        let localChannel = null;
+
+        try {
+          localChannel = new BroadcastChannel('electro_permanent_channel_v1');
+          localChannel.onmessage = (e) => {
+            if (e.data && e.data.type === 'FULL_SYNC') {
+              applyRemote(e.data.payload, false);
+            }
+          };
+        } catch (err) {}
 
         function setUI(connected, label) {
           if (syncDot) syncDot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-500 inline-block' : 'w-2 h-2 rounded-full bg-amber-500 inline-block';
           if (syncStatus) syncStatus.textContent = label;
         }
 
-        function applyRemote(data) {
+        function applyRemote(data, fromNetwork = true) {
           if (!data || typeof data !== 'object') return;
           if (data.syncId && data.syncId === lastSyncId) return;
           let changed = false;
@@ -1146,13 +1156,21 @@
 
           const rCust = Array.isArray(data.creditCustomers) ? data.creditCustomers : (hasSnapshot ? [] : null);
           if (rCust !== null) {
-            rCust.forEach(updateCustomerTotals);
+            rCust.forEach(c => {
+              if (!c.id) c.id = 'CRD-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+              if (!Array.isArray(c.items)) c.items = [];
+              updateCustomerTotals(c);
+            });
             if (JSON.stringify(rCust) !== JSON.stringify(state.creditCustomers)) { state.creditCustomers = rCust; changed = true; }
           }
 
           const rSupp = Array.isArray(data.debtSuppliers) ? data.debtSuppliers : (hasSnapshot ? [] : null);
           if (rSupp !== null) {
-            rSupp.forEach(updateSupplierTotals);
+            rSupp.forEach(d => {
+              if (!d.id) d.id = 'DBT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+              if (!Array.isArray(d.items)) d.items = [];
+              updateSupplierTotals(d);
+            });
             if (JSON.stringify(rSupp) !== JSON.stringify(state.debtSuppliers)) { state.debtSuppliers = rSupp; changed = true; }
           }
 
@@ -1160,21 +1178,31 @@
           if (changed) {
             saveLocalState();
             renderAll();
-            if (state.activeUser) showToast(`تحديث فوري من Firebase${data.updatedBy ? ' (' + data.updatedBy + ')' : ''} ⚡☁️`);
+            if (fromNetwork && state.activeUser) showToast(`تحديث فوري من Firebase${data.updatedBy ? ' (' + data.updatedBy + ')' : ''} ⚡☁️`);
           }
         }
 
         function pushToCloud() {
-          if (!shopRef) return;
           const sid = deviceId + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           lastSyncId = sid;
-          const payload = {
+          const rawPayload = {
             sales: state.sales, stockNeeds: state.stockNeeds, inventory: state.inventory,
             creditCustomers: state.creditCustomers, debtSuppliers: state.debtSuppliers,
             presets: state.presets, wholesaleCatalog: state.wholesaleCatalog, userPins: state.userPins,
             updatedBy: state.activeUser || 'المحل', deviceId, syncId: sid, timestamp: Date.now()
           };
-          shopRef.set(payload).catch(() => setUI(false, 'وضع محلي'));
+          // Sanitize payload so undefined values never break Firebase Realtime Database .set()
+          const cleanPayload = JSON.parse(JSON.stringify(rawPayload));
+
+          if (localChannel) {
+            try { localChannel.postMessage({ type: 'FULL_SYNC', payload: cleanPayload }); } catch (e) {}
+          }
+          if (shopRef) {
+            shopRef.set(cleanPayload).catch((err) => {
+              console.error('Firebase write error:', err);
+              setUI(false, 'وضع محلي');
+            });
+          }
         }
         state.syncToCloud = pushToCloud;
 
@@ -1195,7 +1223,7 @@
             const val = snap.val();
             if (val && typeof val === 'object') {
               if (val.deviceId === deviceId && val.syncId === lastSyncId) return;
-              applyRemote(val);
+              applyRemote(val, true);
             } else if (val === null) {
               if (state.sales.length || state.stockNeeds.length || state.creditCustomers.length || state.debtSuppliers.length) {
                 pushToCloud();
@@ -1224,17 +1252,45 @@
         setTimeout(() => {
           try {
             const u = new URL(window.location.href);
-            u.searchParams.set('t', Date.now().toString());
+            u.searchParams.set('v', Date.now().toString());
             window.location.replace(u.toString());
           } catch (e) { window.location.reload(); }
         }, 400);
       }
+        cBox.querySelectorAll('.c-add').forEach(b => b.addEventListener('click', () => { const c = state.creditCustomers.find(x => String(x.id) === String(b.dataset.id)); if (!c) return; state.activeTargetCustId = String(c.id); document.getElementById('modal-target-cust-name').textContent = `الزبون: ${c.name}`; document.getElementById('modal-add-item-to-cust').classList.remove('hidden'); }));
+        cBox.querySelectorAll('.c-set').forEach(b => b.addEventListener('click', () => { const c = state.creditCustomers.find(x => String(x.id) === String(b.dataset.cid)), it = c?.items?.find(x => String(x.id) === String(b.dataset.iid)); if (it) { it.paid = it.total; updateCustomerTotals(c); saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم تسديد السلعة ✅'); renderCredit(); } }));
+        cBox.querySelectorAll('.c-pay').forEach(b => b.addEventListener('click', () => { const c = state.creditCustomers.find(x => String(x.id) === String(b.dataset.cid)), it = c?.items?.find(x => String(x.id) === String(b.dataset.iid)); if (it) { state.activePartialTarget = { type: 'cust', cust: c, item: it }; document.getElementById('partial-pay-name').textContent = `${c.name} - ${it.name}`; document.getElementById('modal-partial-payment').classList.remove('hidden'); } }));
+        cBox.querySelectorAll('.c-dit').forEach(b => b.addEventListener('click', () => { const c = state.creditCustomers.find(x => String(x.id) === String(b.dataset.cid)); if (c) { c.items = (c.items || []).filter(x => String(x.id) !== String(b.dataset.iid)); if (!c.items.length) state.creditCustomers = state.creditCustomers.filter(x => String(x.id) !== String(c.id)); else updateCustomerTotals(c); saveLocalState(); state.syncToCloud?.(); renderCredit(); } }));
+        cBox.querySelectorAll('.c-del').forEach(b => b.addEventListener('click', () => { state.creditCustomers = state.creditCustomers.filter(x => String(x.id) !== String(b.dataset.id)); saveLocalState(); state.syncToCloud?.(); renderCredit(); }));
+        cBox.querySelectorAll('.c-wa').forEach(b => b.addEventListener('click', () => {
+          const c = state.creditCustomers.find(x => String(x.id) === String(b.dataset.id)); if (!c || !c.phone) return;
+          let ph = c.phone.replace(/[^0-9]/g, ''); if (ph.startsWith('0')) ph = '212' + ph.slice(1);
+          window.open(`https://wa.me/${ph}?text=${encodeURIComponent(`السلام عليكم أخي ${c.name}، من محل إلكترو نور الدين. الباقي في الحساب: ${c.remaining} درهم.`)}`, '_blank');
+        }));
 
-      // ==================== HELPERS ====================
-      function getYMD(dStr) {
-        const d = dStr ? new Date(dStr) : new Date();
-        if (isNaN(d.getTime())) return '';
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const sel = document.getElementById('select-existing-supp');
+        if (sel) sel.innerHTML = `<option value="">-- اختر المحل المسجل --</option>` + state.debtSuppliers.map(d => `<option value="${d.id}">${d.name} (${d.remaining} DH)</option>`).join('');
+
+        const sBox = document.getElementById('suppliers-debt-list');
+        const sList = state.debtSuppliers.filter(d => state.suppDebtFilter === 'settled' ? d.status === 'settled' : d.status !== 'settled');
+        sBox.innerHTML = !sList.length ? `<div class="text-center py-8 text-slate-400 text-xs">ما كاين حتى دين مسجل.</div>` : sList.map(d => `
+          <div class="p-3.5 bg-white rounded-2xl border space-y-2 text-xs">
+            <div class="flex justify-between items-center border-b pb-2"><strong class="text-sm">🏪 ${d.name}</strong><strong class="text-amber-800">باقي كيتسالنا: ${d.remaining} DH</strong></div>
+            <div class="space-y-1">${(d.items || []).map(it => `<div class="p-2 bg-amber-50/40 rounded-lg border flex justify-between"><span>${it.name}</span><strong>${it.remaining} DH</strong></div>`).join('')}</div>
+            <div class="flex justify-between pt-1">
+              <button type="button" class="d-add px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-300 rounded-xl font-black cursor-pointer" data-id="${d.id}">➕ زيد سلعة</button>
+              <div class="flex gap-1">
+                ${d.status !== 'settled' && state.isManager ? `<button type="button" class="d-pay px-2.5 py-1 bg-amber-100 text-amber-900 rounded-lg font-black cursor-pointer" data-id="${d.id}">💵 دفع جزء</button>
+                <button type="button" class="d-set px-2.5 py-1 bg-emerald-600 text-white rounded-lg font-black cursor-pointer" data-id="${d.id}">✅ رديت كولشي</button>` : ''}
+                ${state.isManager ? `<button type="button" class="d-del px-2 py-1 bg-slate-100 text-red-500 rounded-lg font-bold cursor-pointer" data-id="${d.id}">✕</button>` : ''}
+              </div>
+            </div>
+          </div>`).join('');
+
+        sBox.querySelectorAll('.d-add').forEach(b => b.addEventListener('click', () => { const d = state.debtSuppliers.find(x => String(x.id) === String(b.dataset.id)); if (!d) return; state.activeTargetSuppId = String(d.id); document.getElementById('modal-target-supp-name').textContent = `المحل: ${d.name}`; document.getElementById('modal-add-item-to-supp-debt').classList.remove('hidden'); }));
+        sBox.querySelectorAll('.d-pay').forEach(b => b.addEventListener('click', () => { const d = state.debtSuppliers.find(x => String(x.id) === String(b.dataset.id)); if (!d) return; state.activePartialTarget = { type: 'supp', target: d }; document.getElementById('partial-pay-name').textContent = `دفع للمحل: ${d.name}`; document.getElementById('modal-partial-payment').classList.remove('hidden'); }));
+        sBox.querySelectorAll('.d-set').forEach(b => b.addEventListener('click', () => { const d = state.debtSuppliers.find(x => String(x.id) === String(b.dataset.id)); if (d) { (d.items || []).forEach(it => it.paid = it.total); updateSupplierTotals(d); saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم تسديد الدين ✅'); renderCredit(); } }));
+        sBox.querySelectorAll('.d-del').forEach(b => b.addEventListener('click', () => { state.debtSuppliers = state.debtSuppliers.filter(x => String(x.id) !== String(b.dataset.id)); saveLocalState(); state.syncToCloud?.(); renderCredit(); }));
       }
       function getTodayYMD() { return getYMD(); }
       function getYesterdayYMD() { const d = new Date(); d.setDate(d.getDate() - 1); return getYMD(d.toISOString()); }
@@ -1820,9 +1876,54 @@
         // Modals Submits
         document.getElementById('form-modal-add-item')?.addEventListener('submit', e => {
           e.preventDefault();
-          const c = state.creditCustomers.find(x => x.id === state.activeTargetCustId); if (!c) return;
-          c.items.push({ id: 'I-' + Date.now(), type: document.getElementById('modal-new-item-type').value, name: document.getElementById('modal-new-item-name').value.trim(), total: Number(document.getElementById('modal-new-item-total').value || 0), paid: Number(document.getElementById('modal-new-item-paid').value || 0), date: new Date().toISOString() });
-          updateCustomerTotals(c); saveLocalState(); state.syncToCloud?.(); document.getElementById('modal-add-item-to-cust').classList.add('hidden'); e.target.reset(); renderCredit();
+          const c = state.creditCustomers.find(x => String(x.id) === String(state.activeTargetCustId));
+          if (!c) { showToast('تعذر العثور على الزبون، أعد المحاولة', true); return; }
+          const itemName = document.getElementById('modal-new-item-name').value.trim();
+          const totalVal = parseFloat(normalizeDigits(document.getElementById('modal-new-item-total').value || '0')) || 0;
+          const paidVal = parseFloat(normalizeDigits(document.getElementById('modal-new-item-paid').value || '0')) || 0;
+          if (!itemName) { showToast('يرجى كتابة اسم السلعة', true); return; }
+          if (!Array.isArray(c.items)) c.items = [];
+          c.items.push({
+            id: 'I-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+            type: document.getElementById('modal-new-item-type').value || 'cust_owes_shop',
+            name: itemName,
+            total: totalVal,
+            paid: paidVal,
+            date: new Date().toISOString()
+          });
+          updateCustomerTotals(c);
+          saveLocalState();
+          state.syncToCloud?.();
+          playCashSound();
+          document.getElementById('modal-add-item-to-cust').classList.add('hidden');
+          e.target.reset();
+          showToast(`تمت إضافة "${itemName}" لحساب ${c.name} 💳`);
+          renderCredit();
+        });
+        document.getElementById('form-modal-add-supp-item')?.addEventListener('submit', e => {
+          e.preventDefault();
+          const d = state.debtSuppliers.find(x => String(x.id) === String(state.activeTargetSuppId));
+          if (!d) { showToast('تعذر العثور على المحل، أعد المحاولة', true); return; }
+          const itemName = document.getElementById('modal-new-supp-item-name').value.trim();
+          const totalVal = parseFloat(normalizeDigits(document.getElementById('modal-new-supp-item-total').value || '0')) || 0;
+          const paidVal = parseFloat(normalizeDigits(document.getElementById('modal-new-supp-item-paid').value || '0')) || 0;
+          if (!itemName) { showToast('يرجى كتابة اسم السلعة', true); return; }
+          if (!Array.isArray(d.items)) d.items = [];
+          d.items.push({
+            id: 'DI-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
+            name: itemName,
+            total: totalVal,
+            paid: paidVal,
+            date: new Date().toISOString()
+          });
+          updateSupplierTotals(d);
+          saveLocalState();
+          state.syncToCloud?.();
+          playCashSound();
+          document.getElementById('modal-add-item-to-supp-debt').classList.add('hidden');
+          e.target.reset();
+          showToast(`تمت إضافة "${itemName}" لدين ${d.name} 🏪`);
+          renderCredit();
         });
         document.getElementById('form-modal-add-supp-item')?.addEventListener('submit', e => {
           e.preventDefault();
