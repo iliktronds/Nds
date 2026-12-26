@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>إلكترو نور الدين - نظام إدارة المحل الذكي</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -81,6 +84,10 @@
             class="hidden px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center gap-1 shadow transition active:scale-95 cursor-pointer">
             <span>👑</span><span>المدير</span>
             <span id="badge-missing-wholesale" class="hidden bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-black badge-pulse">0</span>
+          </button>
+          <button type="button" id="btn-clear-cache-header" title="مسح الكاش وتحديث التطبيق من السحابة"
+            class="px-2.5 py-1.5 rounded-xl bg-sky-600/20 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/30 text-xs font-bold transition active:scale-95 cursor-pointer">
+            🔄 مسح الكاش
           </button>
           <button type="button" id="btn-logout" title="تغيير الحساب / قفل الشاشة"
             class="px-2.5 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-bold transition active:scale-95 cursor-pointer">
@@ -1080,6 +1087,10 @@
             <button type="button" id="btn-export-csv" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer">📊 تصدير Excel (CSV)</button>
             <button type="button" id="btn-clear-all-sales" class="py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs cursor-pointer">🗑️ تصفير المبيعات فقط</button>
           </div>
+          <button type="button" id="btn-clear-cache-manager"
+            class="w-full py-2.5 px-3 bg-sky-600 hover:bg-sky-700 text-white font-black rounded-xl text-xs shadow-md active:scale-95 transition cursor-pointer flex items-center justify-center gap-1.5">
+            <span>🧹</span><span>مسح الكاش وتحديث التطبيق بالكامل</span>
+          </button>
         </div>
       </div>
     </div>
@@ -2384,6 +2395,41 @@
         document.getElementById('btn-clear-all-sales')?.addEventListener('click', () => {
           showConfirmDialog('هل أنت متأكد من تصفير جميع المبيعات؟', () => { state.sales = []; saveLocalState(); state.syncToCloud?.(); renderAll(); document.getElementById('manager-modal').classList.add('hidden'); });
         });
+
+        // دالة مسح الكاش وإعادة تحميل التطبيق بقوة من السحابة
+        async function clearAppCacheAndReload() {
+          showToast('جاري مسح الكاش وتحديث التطبيق... 🔄');
+          try {
+            // 1. مسح Cache Storage ديال المتصفح
+            if ('caches' in window) {
+              const cacheNames = await caches.keys();
+              await Promise.all(cacheNames.map(name => caches.delete(name)));
+            }
+            // 2. إلغاء تسجيل أي Service Workers قديمة
+            if ('serviceWorker' in navigator) {
+              const registrations = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(registrations.map(reg => reg.unregister()));
+            }
+            // 3. مسح البيانات المحلية القديمة باش يتجلبو جداد من Firebase
+            localStorage.clear();
+          } catch (err) {
+            console.error('Cache clear error:', err);
+          }
+
+          // 4. إعادة تحميل إجباري برابط جديد (Cache-Busting)
+          setTimeout(() => {
+            try {
+              const url = new URL(window.location.href);
+              url.searchParams.set('refresh', Date.now().toString());
+              window.location.replace(url.toString());
+            } catch (e) {
+              window.location.reload(true);
+            }
+          }, 500);
+        }
+
+        document.getElementById('btn-clear-cache-header')?.addEventListener('click', clearAppCacheAndReload);
+        document.getElementById('btn-clear-cache-manager')?.addEventListener('click', clearAppCacheAndReload);
       }
 
       function init() {
