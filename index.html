@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>إلكترو نور الدين - نظام إدارة المحل الذكي</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     * {
@@ -1249,191 +1251,191 @@
       function updateSupplierDebtTotals(debt) {
         if (!Array.isArray(debt.items)) debt.items = [];
         let total = 0, paid = 0, remaining = 0;
-        debt.items.forEach(it => {
-          const t = Number(it.total || 0), p = Number(it.paid || 0);
-          it.remaining = Math.max(0, t - p);
-          it.status = it.remaining <= 0 ? 'settled' : 'pending';
-          total += t; paid += p; remaining += it.remaining;
-        });
-        debt.total = total; debt.paid = paid; debt.remaining = remaining;
-        debt.status = remaining <= 0 ? 'settled' : 'pending';
-      }
-
-      function updateCustomerRecordTotals(cust) {
-        if (!Array.isArray(cust.items)) cust.items = [];
-        let totalCustOwes = 0, paidCustOwes = 0, netRemCustOwes = 0;
-        let totalShopOwes = 0, paidShopOwes = 0, netRemShopOwes = 0;
-        cust.items.forEach(it => {
-          if (!it.type) it.type = 'cust_owes_shop';
-          const t = Number(it.total || 0), p = Number(it.paid || 0);
-          it.remaining = Math.max(0, t - p);
-          it.status = it.remaining <= 0 ? 'settled' : 'pending';
-          if (it.type === 'shop_owes_cust') { totalShopOwes += t; paidShopOwes += p; netRemShopOwes += it.remaining; }
-          else { totalCustOwes += t; paidCustOwes += p; netRemCustOwes += it.remaining; }
-        });
-        cust.totalCustOwes = totalCustOwes; cust.paidCustOwes = paidCustOwes; cust.remCustOwes = netRemCustOwes;
-        cust.totalShopOwes = totalShopOwes; cust.paidShopOwes = paidShopOwes; cust.remShopOwes = netRemShopOwes;
-        cust.netDifference = netRemCustOwes - netRemShopOwes;
-        cust.remaining = Math.abs(cust.netDifference);
-        cust.total = totalCustOwes; cust.paid = paidCustOwes;
-        cust.status = (netRemCustOwes <= 0 && netRemShopOwes <= 0) ? 'settled' : 'pending';
-      }
-
-      function loadLocalData() {
-        try {
-          const s = localStorage.getItem(STORAGE_KEYS.SALES); if (s) state.sales = JSON.parse(s);
-          const st = localStorage.getItem(STORAGE_KEYS.STOCK_NEEDS); if (st) state.stockNeeds = JSON.parse(st);
-          const inv = localStorage.getItem(STORAGE_KEYS.INVENTORY); state.inventory = inv ? JSON.parse(inv) : DEFAULT_INVENTORY;
-          const cc = localStorage.getItem(STORAGE_KEYS.CREDIT_CUSTOMERS); if (cc) { state.creditCustomers = JSON.parse(cc); state.creditCustomers.forEach(updateCustomerRecordTotals); }
-          const ds = localStorage.getItem(STORAGE_KEYS.DEBT_SUPPLIERS); if (ds) { state.debtSuppliers = JSON.parse(ds); state.debtSuppliers.forEach(updateSupplierDebtTotals); }
-          const pr = localStorage.getItem(STORAGE_KEYS.PRESETS); if (pr) state.presets = JSON.parse(pr);
-          const wc = localStorage.getItem(STORAGE_KEYS.WHOLESALE_CATALOG); if (wc) state.wholesaleCatalog = JSON.parse(wc);
-          const pn = localStorage.getItem(STORAGE_KEYS.USER_PINS); if (pn) state.userPins = Object.assign({}, DEFAULT_USER_PINS, JSON.parse(pn));
-          const tr = localStorage.getItem(STORAGE_KEYS.MUSIC_TRACK);
-          if (tr) { ShopAudio.setTrack(tr); const sel = document.getElementById('music-track-select'); if (sel) sel.value = tr; }
-          const ses = sessionStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION) || localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
-          if (ses && ['نورالدين', 'ايوب', 'عبد الله'].includes(ses)) setUserSession(ses, false);
-        } catch (e) {}
-      }
-
-      function saveLocalState() {
-        try {
-          state.lastUpdated = Date.now();
-          localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(state.sales));
-          localStorage.setItem(STORAGE_KEYS.STOCK_NEEDS, JSON.stringify(state.stockNeeds));
-          localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(state.inventory));
-          localStorage.setItem(STORAGE_KEYS.CREDIT_CUSTOMERS, JSON.stringify(state.creditCustomers));
-          localStorage.setItem(STORAGE_KEYS.DEBT_SUPPLIERS, JSON.stringify(state.debtSuppliers));
-          localStorage.setItem(STORAGE_KEYS.PRESETS, JSON.stringify(state.presets));
-          localStorage.setItem(STORAGE_KEYS.WHOLESALE_CATALOG, JSON.stringify(state.wholesaleCatalog));
-          localStorage.setItem(STORAGE_KEYS.USER_PINS, JSON.stringify(state.userPins));
-          localStorage.setItem(STORAGE_KEYS.LAST_SYNC_TS, state.lastUpdated.toString());
-        } catch (e) {}
-      }
-
-      function showToast(text, isError = false) {
-        const box = document.getElementById('toast-box'); if (!box) return;
-        const toast = document.createElement('div');
-        toast.className = `p-3 rounded-xl text-xs font-black shadow-xl border flex items-center gap-2 transition-all duration-200 ${
-          isError ? 'bg-red-800 text-white border-red-600' : 'bg-slate-900 text-white border-slate-700'
-        }`;
-        toast.innerHTML = `<span>${isError ? '❌' : '✅'}</span> <span>${text}</span>`;
-        box.appendChild(toast);
-        setTimeout(() => { toast.classList.add('opacity-0'); setTimeout(() => toast.remove(), 250); }, 3000);
-      }
-
-      // ==================== UNIFIED FIREBASE REALTIME DATABASE SYNC ====================
+      // ==================== UNIFIED FIREBASE REALTIME DATABASE SYNC (INSTANT WEBSOCKET) ====================
       function setupRealtimeSync() {
         const syncDot = document.getElementById('sync-dot');
         const syncStatus = document.getElementById('sync-status');
 
-        const FIREBASE_URLS = [
-          'https://nour-phone-stock1-default-rtdb.europe-west1.firebasedatabase.app',
-          'https://nour-phone-stock1-default-rtdb.firebaseio.com'
-        ];
-        const DB_PATH = '/electro_noureddine_main_shop_v1.json';
-        let activeBaseUrl = FIREBASE_URLS[0];
-        let lastRemoteTs = 0;
-        let isPulling = false;
+        // معرف فريد لكل جهاز/جلسة باش ما نعتمدوش على ساعة التليفون
+        const clientSessionId = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+        let lastAppliedRevision = '';
 
         let localChannel = null;
         try {
           localChannel = new BroadcastChannel('electro_permanent_channel_v1');
           localChannel.onmessage = (e) => {
-            if (e.data && e.data.type === 'FULL_SYNC') applyIncomingState(e.data.payload, false);
+            if (e.data && e.data.type === 'FULL_SYNC') {
+              applyIncomingState(e.data.payload, false);
+            }
           };
         } catch (err) {}
 
         function setSyncUI(connected, label) {
-          if (syncDot) syncDot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-500 inline-block' : 'w-2 h-2 rounded-full bg-amber-500 inline-block';
+          if (syncDot) {
+            syncDot.className = connected
+              ? 'w-2 h-2 rounded-full bg-emerald-500 inline-block'
+              : 'w-2 h-2 rounded-full bg-amber-500 inline-block';
+          }
           if (syncStatus) syncStatus.textContent = label;
         }
 
         function applyIncomingState(payload, fromNetwork = true) {
-          if (!payload) return;
+          if (!payload || typeof payload !== 'object') return;
+          if (payload.revisionId && payload.revisionId === lastAppliedRevision) return;
+
           let changed = false;
-          if (payload.userPins && JSON.stringify(payload.userPins) !== JSON.stringify(state.userPins)) {
-            state.userPins = Object.assign({}, DEFAULT_USER_PINS, payload.userPins); changed = true;
+          const isFullSnapshot = Boolean(payload.revisionId || payload.serverTimestamp || payload.timestamp);
+
+          if (payload.userPins && typeof payload.userPins === 'object') {
+            const mergedPins = Object.assign({}, DEFAULT_USER_PINS, payload.userPins);
+            if (JSON.stringify(mergedPins) !== JSON.stringify(state.userPins)) {
+              state.userPins = mergedPins;
+              changed = true;
+            }
           }
-          if (payload.wholesaleCatalog && JSON.stringify(payload.wholesaleCatalog) !== JSON.stringify(state.wholesaleCatalog)) {
-            state.wholesaleCatalog = Object.assign({}, state.wholesaleCatalog, payload.wholesaleCatalog); changed = true;
+
+          if (payload.wholesaleCatalog && typeof payload.wholesaleCatalog === 'object') {
+            const mergedCatalog = Object.assign({}, state.wholesaleCatalog, payload.wholesaleCatalog);
+            if (JSON.stringify(mergedCatalog) !== JSON.stringify(state.wholesaleCatalog)) {
+              state.wholesaleCatalog = mergedCatalog;
+              changed = true;
+            }
           }
-          if (Array.isArray(payload.presets) && payload.presets.length > 0 && JSON.stringify(payload.presets) !== JSON.stringify(state.presets)) {
-            state.presets = payload.presets; changed = true;
+
+          if (Array.isArray(payload.presets) && payload.presets.length > 0) {
+            if (JSON.stringify(payload.presets) !== JSON.stringify(state.presets)) {
+              state.presets = payload.presets;
+              changed = true;
+            }
           }
-          if (Array.isArray(payload.sales) && JSON.stringify(payload.sales) !== JSON.stringify(state.sales)) {
-            state.sales = payload.sales; changed = true;
+
+          const incomingSales = Array.isArray(payload.sales) ? payload.sales : (isFullSnapshot ? [] : null);
+          if (incomingSales !== null && JSON.stringify(incomingSales) !== JSON.stringify(state.sales)) {
+            state.sales = incomingSales;
+            changed = true;
           }
-          if (Array.isArray(payload.stockNeeds) && JSON.stringify(payload.stockNeeds) !== JSON.stringify(state.stockNeeds)) {
-            state.stockNeeds = payload.stockNeeds; changed = true;
+
+          const incomingStock = Array.isArray(payload.stockNeeds) ? payload.stockNeeds : (isFullSnapshot ? [] : null);
+          if (incomingStock !== null && JSON.stringify(incomingStock) !== JSON.stringify(state.stockNeeds)) {
+            state.stockNeeds = incomingStock;
+            changed = true;
           }
-          if (Array.isArray(payload.inventory) && JSON.stringify(payload.inventory) !== JSON.stringify(state.inventory)) {
-            state.inventory = payload.inventory; changed = true;
+
+          const incomingInv = Array.isArray(payload.inventory) ? payload.inventory : (isFullSnapshot ? [] : null);
+          if (incomingInv !== null && JSON.stringify(incomingInv) !== JSON.stringify(state.inventory)) {
+            state.inventory = incomingInv;
+            changed = true;
           }
-          if (Array.isArray(payload.creditCustomers) && JSON.stringify(payload.creditCustomers) !== JSON.stringify(state.creditCustomers)) {
-            state.creditCustomers = payload.creditCustomers; state.creditCustomers.forEach(updateCustomerRecordTotals); changed = true;
+
+          const incomingCredit = Array.isArray(payload.creditCustomers) ? payload.creditCustomers : (isFullSnapshot ? [] : null);
+          if (incomingCredit !== null) {
+            incomingCredit.forEach(updateCustomerRecordTotals);
+            if (JSON.stringify(incomingCredit) !== JSON.stringify(state.creditCustomers)) {
+              state.creditCustomers = incomingCredit;
+              changed = true;
+            }
           }
-          if (Array.isArray(payload.debtSuppliers) && JSON.stringify(payload.debtSuppliers) !== JSON.stringify(state.debtSuppliers)) {
-            state.debtSuppliers = payload.debtSuppliers; state.debtSuppliers.forEach(updateSupplierDebtTotals); changed = true;
+
+          const incomingDebts = Array.isArray(payload.debtSuppliers) ? payload.debtSuppliers : (isFullSnapshot ? [] : null);
+          if (incomingDebts !== null) {
+            incomingDebts.forEach(updateSupplierDebtTotals);
+            if (JSON.stringify(incomingDebts) !== JSON.stringify(state.debtSuppliers)) {
+              state.debtSuppliers = incomingDebts;
+              changed = true;
+            }
           }
+
+          if (payload.revisionId) lastAppliedRevision = payload.revisionId;
+
           if (changed) {
             saveLocalState();
             renderAll();
-            if (fromNetwork) showToast('تمت المزامنة من Firebase ☁️');
+            if (fromNetwork) {
+              const actor = payload.updatedBy ? ` (${payload.updatedBy})` : '';
+              showToast(`تمت المزامنة الفورية من Firebase${actor} ⚡☁️`);
+            }
           }
         }
 
-        async function broadcastStateToCloud() {
-          const nowTs = Date.now();
-          lastRemoteTs = nowTs;
-          const payload = {
-            sales: state.sales, stockNeeds: state.stockNeeds, inventory: state.inventory,
-            creditCustomers: state.creditCustomers, debtSuppliers: state.debtSuppliers,
-            presets: state.presets, wholesaleCatalog: state.wholesaleCatalog,
-            userPins: state.userPins, updatedBy: state.activeUser || 'المحل', timestamp: nowTs
-          };
-          if (localChannel) { try { localChannel.postMessage({ type: 'FULL_SYNC', payload }); } catch (e) {} }
-          const urls = [activeBaseUrl, ...FIREBASE_URLS.filter(u => u !== activeBaseUrl)];
-          for (const base of urls) {
-            try {
-              const res = await fetch(`${base}${DB_PATH}`, {
-                method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        // تهيئة Firebase Realtime Database SDK المباشر
+        let shopRef = null;
+        try {
+          if (typeof firebase !== 'undefined') {
+            if (!firebase.apps.length) {
+              firebase.initializeApp({
+                databaseURL: 'https://nour-phone-stock1-default-rtdb.europe-west1.firebasedatabase.app'
               });
-              if (res.ok) { activeBaseUrl = base; setSyncUI(true, 'سحابة Firebase متصلة ☁️'); return; }
-            } catch (err) {}
+            }
+            const db = firebase.database();
+            shopRef = db.ref('electro_noureddine_main_shop_v1');
+
+            // مراقبة حالة الاتصال المباشر بالـ WebSocket
+            db.ref('.info/connected').on('value', (snap) => {
+              if (snap.val() === true) {
+                setSyncUI(true, 'سحابة Firebase فورية ☁️⚡');
+              } else {
+                setSyncUI(false, 'وضع محلي');
+              }
+            });
+
+            // الاستماع الفوري لأي تعديل من أي موظف أو مدير
+            shopRef.on('value', (snap) => {
+              const data = snap.val();
+              if (data && typeof data === 'object') {
+                if (data.clientSessionId === clientSessionId) return;
+                applyIncomingState(data, true);
+              } else if (data === null) {
+                // أول مرة: إذا كانت السحابة خاوية وعندنا بيانات محلية نرفعوها أوتوماتيكياً
+                if (state.sales.length > 0 || state.creditCustomers.length > 0 || state.stockNeeds.length > 0 || state.debtSuppliers.length > 0) {
+                  broadcastStateToCloud();
+                }
+              }
+            }, (err) => {
+              console.error('Firebase sync error:', err);
+              setSyncUI(false, 'وضع محلي');
+            });
+          } else {
+            setSyncUI(false, 'وضع محلي');
           }
+        } catch (err) {
+          console.error('Firebase init error:', err);
           setSyncUI(false, 'وضع محلي');
         }
 
-        async function pullFromCloud() {
-          if (isPulling) return;
-          isPulling = true;
-          const urls = [activeBaseUrl, ...FIREBASE_URLS.filter(u => u !== activeBaseUrl)];
-          try {
-            for (const base of urls) {
-              try {
-                const res = await fetch(`${base}${DB_PATH}`);
-                if (!res.ok) continue;
-                const data = await res.json();
-                activeBaseUrl = base;
-                setSyncUI(true, 'سحابة Firebase متصلة ☁️');
-                if (data && data.timestamp) {
-                  if (data.timestamp > lastRemoteTs) { lastRemoteTs = data.timestamp; applyIncomingState(data, true); }
-                } else if (data === null && (state.sales.length > 0 || state.creditCustomers.length > 0 || state.stockNeeds.length > 0)) {
-                  await broadcastStateToCloud();
-                }
-                return;
-              } catch (err) {}
-            }
-            setSyncUI(false, 'وضع محلي');
-          } finally { isPulling = false; }
+        function broadcastStateToCloud() {
+          const revId = clientSessionId + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+          lastAppliedRevision = revId;
+
+          const payload = {
+            sales: state.sales,
+            stockNeeds: state.stockNeeds,
+            inventory: state.inventory,
+            creditCustomers: state.creditCustomers,
+            debtSuppliers: state.debtSuppliers,
+            presets: state.presets,
+            wholesaleCatalog: state.wholesaleCatalog,
+            userPins: state.userPins,
+            updatedBy: state.activeUser || 'المحل',
+            clientSessionId: clientSessionId,
+            revisionId: revId,
+            serverTimestamp: (typeof firebase !== 'undefined' && firebase.database)
+              ? firebase.database.ServerValue.TIMESTAMP
+              : Date.now()
+          };
+
+          if (localChannel) {
+            try { localChannel.postMessage({ type: 'FULL_SYNC', payload }); } catch (e) {}
+          }
+
+          if (shopRef) {
+            shopRef.set(payload).catch((err) => {
+              console.error('Firebase write error:', err);
+              setSyncUI(false, 'وضع محلي');
+            });
+          }
         }
 
         state.syncToCloud = broadcastStateToCloud;
-        pullFromCloud();
-        setInterval(pullFromCloud, 4000);
-        window.addEventListener('focus', pullFromCloud);
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullFromCloud(); });
       }
 
       // ==================== AUTH & HEADER ====================
