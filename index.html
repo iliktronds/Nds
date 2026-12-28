@@ -7,9 +7,9 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>إلكترو نور الدين - نظام إدارة المحل الذكي</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17" crossorigin="anonymous"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" crossorigin="anonymous"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     * { font-family: 'Cairo', sans-serif; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -95,7 +95,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow">⚡</div>
           <div class="truncate">
-            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v2.5</span></h1>
+            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v2.6</span></h1>
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
               <span id="sync-status">وضع محلي</span>
@@ -941,7 +941,11 @@
 
       // ==================== GLOBAL ERROR CATCHER (MOBILE DEBUG) ====================
       window.addEventListener('error', e => {
-        try { if (typeof showToast === 'function' && e && e.message) showToast('خطأ في المتصفح: ' + e.message, true); } catch (err) {}
+        try {
+          if (typeof showToast !== 'function' || !e || !e.message) return;
+          if (e.message === 'Script error.') return;
+          showToast('خطأ في المتصفح: ' + e.message + (e.lineno ? ' (سطر ' + e.lineno + ')' : ''), true);
+        } catch (err) {}
       });
       window.addEventListener('unhandledrejection', e => {
         try { if (typeof showToast === 'function' && e && e.reason) showToast('خطأ غير متوقع: ' + (e.reason.message || e.reason), true); } catch (err) {}
@@ -1114,12 +1118,13 @@
       function loadLocalData() {
         try {
           const getJSON = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } };
-          const s = getJSON(STORAGE_KEYS.SALES, []); if (Array.isArray(s)) state.sales = s;
-          const st = getJSON(STORAGE_KEYS.STOCK_NEEDS, []); if (Array.isArray(st)) state.stockNeeds = st;
-          const inv = getJSON(STORAGE_KEYS.INVENTORY, []); if (Array.isArray(inv)) state.inventory = inv;
-          const cc = getJSON(STORAGE_KEYS.CREDIT_CUSTOMERS, []); if (Array.isArray(cc)) { cc.forEach(updateCustomerTotals); state.creditCustomers = cc; }
-          const ds = getJSON(STORAGE_KEYS.DEBT_SUPPLIERS, []); if (Array.isArray(ds)) { ds.forEach(updateSupplierTotals); state.debtSuppliers = ds; }
-          const pr = getJSON(STORAGE_KEYS.PRESETS, null); if (Array.isArray(pr) && pr.length) state.presets = pr;
+          const cleanArr = a => Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : [];
+          const s = getJSON(STORAGE_KEYS.SALES, []); if (Array.isArray(s)) state.sales = cleanArr(s);
+          const st = getJSON(STORAGE_KEYS.STOCK_NEEDS, []); if (Array.isArray(st)) state.stockNeeds = cleanArr(st);
+          const inv = getJSON(STORAGE_KEYS.INVENTORY, []); if (Array.isArray(inv)) state.inventory = cleanArr(inv);
+          const cc = getJSON(STORAGE_KEYS.CREDIT_CUSTOMERS, []); if (Array.isArray(cc)) { const cClean = cleanArr(cc); cClean.forEach(updateCustomerTotals); state.creditCustomers = cClean; }
+          const ds = getJSON(STORAGE_KEYS.DEBT_SUPPLIERS, []); if (Array.isArray(ds)) { const dClean = cleanArr(ds); dClean.forEach(updateSupplierTotals); state.debtSuppliers = dClean; }
+          const pr = getJSON(STORAGE_KEYS.PRESETS, null); if (Array.isArray(pr) && pr.length) state.presets = cleanArr(pr);
           const wc = getJSON(STORAGE_KEYS.WHOLESALE_CATALOG, {}); if (wc && typeof wc === 'object') state.wholesaleCatalog = wc;
           const pins = getJSON(STORAGE_KEYS.USER_PINS, null);
           if (pins && typeof pins === 'object') state.userPins = Object.assign({}, DEFAULT_USER_PINS, pins);
@@ -1251,31 +1256,32 @@
             state.presets = data.presets; changed = true;
           }
 
+          const toArr = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : (v && typeof v === 'object' ? Object.values(v).filter(x => x && typeof x === 'object') : null);
           const hasSnapshot = Boolean(data.syncId || data.timestamp);
-          const rSales = Array.isArray(data.sales) ? data.sales : (hasSnapshot ? [] : null);
+          const rSales = toArr(data.sales) ?? (hasSnapshot ? [] : null);
           if (rSales !== null && JSON.stringify(rSales) !== JSON.stringify(state.sales)) { state.sales = rSales; changed = true; }
 
-          const rStock = Array.isArray(data.stockNeeds) ? data.stockNeeds : (hasSnapshot ? [] : null);
+          const rStock = toArr(data.stockNeeds) ?? (hasSnapshot ? [] : null);
           if (rStock !== null && JSON.stringify(rStock) !== JSON.stringify(state.stockNeeds)) { state.stockNeeds = rStock; changed = true; }
 
-          const rInv = Array.isArray(data.inventory) ? data.inventory : (hasSnapshot ? [] : null);
+          const rInv = toArr(data.inventory) ?? (hasSnapshot ? [] : null);
           if (rInv !== null && JSON.stringify(rInv) !== JSON.stringify(state.inventory)) { state.inventory = rInv; changed = true; }
 
-          const rCust = Array.isArray(data.creditCustomers) ? data.creditCustomers : (hasSnapshot ? [] : null);
+          const rCust = toArr(data.creditCustomers) ?? (hasSnapshot ? [] : null);
           if (rCust !== null) {
             rCust.forEach(c => {
               if (!c.id) c.id = 'CRD-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-              if (!Array.isArray(c.items)) c.items = [];
+              c.items = toArr(c.items) || [];
               updateCustomerTotals(c);
             });
             if (JSON.stringify(rCust) !== JSON.stringify(state.creditCustomers)) { state.creditCustomers = rCust; changed = true; }
           }
 
-          const rSupp = Array.isArray(data.debtSuppliers) ? data.debtSuppliers : (hasSnapshot ? [] : null);
+          const rSupp = toArr(data.debtSuppliers) ?? (hasSnapshot ? [] : null);
           if (rSupp !== null) {
             rSupp.forEach(d => {
               if (!d.id) d.id = 'DBT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-              if (!Array.isArray(d.items)) d.items = [];
+              d.items = toArr(d.items) || [];
               updateSupplierTotals(d);
             });
             if (JSON.stringify(rSupp) !== JSON.stringify(state.debtSuppliers)) { state.debtSuppliers = rSupp; changed = true; }
@@ -1306,10 +1312,15 @@
             try { localChannel.postMessage({ type: 'FULL_SYNC', payload: cleanPayload }); } catch (e) {}
           }
           if (shopRef) {
-            shopRef.set(cleanPayload).catch((err) => {
-              console.error('Firebase write error:', err);
+            try {
+              shopRef.set(cleanPayload).catch((err) => {
+                console.error('Firebase write error:', err);
+                setUI(false, 'وضع محلي');
+              });
+            } catch (err) {
+              console.error('Firebase sync call error:', err);
               setUI(false, 'وضع محلي');
-            });
+            }
           }
         }
         state.syncToCloud = pushToCloud;
@@ -1462,7 +1473,7 @@
         listEl.querySelectorAll('.save-w').forEach(b => b.addEventListener('click', () => {
           const id = b.dataset.savew, inp = Array.from(listEl.querySelectorAll('[data-wid]')).find(el => el.dataset.wid === id);
           const val = Math.max(0, parseNum(inp?.value, 0)), s = state.sales.find(x => String(x.id) === String(id));
-          if (s) { s.wholesalePrice = val; if (val > 0) state.wholesaleCatalog[s.name.trim().toLowerCase()] = val; saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم حفظ ثمن الجملة 💾'); renderAll(); }
+          if (s) { s.wholesalePrice = val; if (val > 0) state.wholesaleCatalog[String(s.name || '').trim().toLowerCase()] = val; saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم حفظ ثمن الجملة 💾'); renderAll(); }
         }));
       }
 
@@ -1494,8 +1505,9 @@
         if (!list.length) { box.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs font-bold">لا توجد مبيعات فهاد التاريخ أو الفرع.</div>`; return; }
         const grp = {};
         list.forEach(s => {
-          const k = (s.category || 'افشور') + '__' + s.name.trim().toLowerCase();
-          if (!grp[k]) grp[k] = { name: s.name.trim(), qty: 0, rev: 0 };
+          const nm = String(s.name || 'سلعة').trim();
+          const k = (s.category || 'افشور') + '__' + nm.toLowerCase();
+          if (!grp[k]) grp[k] = { name: nm, qty: 0, rev: 0 };
           grp[k].qty += Number(s.qty || 1);
           if (s.deliveryStatus !== 'in_shop') grp[k].rev += Number(s.totalPrice || 0);
         });
@@ -1818,8 +1830,9 @@
       }
 
       function renderAll() {
-        renderPresets(); renderKPIs(); renderManagerWholesale(); renderAggregated();
-        renderSalesLog(); renderStock(); renderCredit(); renderInventory();
+        [renderPresets, renderKPIs, renderManagerWholesale, renderAggregated, renderSalesLog, renderStock, renderCredit, renderInventory].forEach(fn => {
+          try { fn(); } catch (err) { console.error('Render error in ' + fn.name, err); }
+        });
       }
 
       // ==================== SETUP EVENTS ====================
@@ -1870,19 +1883,27 @@
         function bindFormAction(formId, btnId, handler) {
           const form = document.getElementById(formId);
           const btn = document.getElementById(btnId);
+          const safeRun = () => {
+            try {
+              handler(form);
+            } catch (err) {
+              console.error('Form action error [' + formId + ']:', err);
+              showToast('خطأ أثناء الحفظ: ' + (err && err.message ? err.message : err), true);
+            }
+          };
           if (btn) {
             btn.addEventListener('click', e => {
               e.preventDefault();
               try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) {}
-              handler(form);
+              safeRun();
             });
           }
           if (form) {
-            form.addEventListener('submit', e => { e.preventDefault(); handler(form); });
+            form.addEventListener('submit', e => { e.preventDefault(); safeRun(); });
             form.addEventListener('keydown', e => {
               if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
                 e.preventDefault();
-                handler(form);
+                safeRun();
               }
             });
           }
