@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -96,7 +95,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow">⚡</div>
           <div class="truncate">
-            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v3.0</span></h1>
+            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v3.1</span></h1>
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
               <span id="sync-status">وضع محلي</span>
@@ -1069,9 +1068,32 @@
         return 'افشور';
       }
 
+      function fbSafeKey(key) {
+        const s = String(key || '').trim().toLowerCase().replace(/[.#$\[\]/\u0000-\u001F\u007F]/g, '_');
+        return s || '_item';
+      }
+
+      function sanitizeForFirebase(val) {
+        if (val === null || val === undefined) return null;
+        if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+        if (typeof val === 'string' || typeof val === 'boolean') return val;
+        if (Array.isArray(val)) return val.map(sanitizeForFirebase).filter(x => x !== undefined && x !== null);
+        if (typeof val === 'object') {
+          const out = {};
+          Object.keys(val).forEach(k => {
+            const v = sanitizeForFirebase(val[k]);
+            if (v !== undefined) out[fbSafeKey(k)] = v;
+          });
+          return out;
+        }
+        return null;
+      }
+
       function getSavedWholesale(name) {
-        const k = String(name || '').trim().toLowerCase();
-        if (typeof state.wholesaleCatalog[k] === 'number') return state.wholesaleCatalog[k];
+        const kRaw = String(name || '').trim().toLowerCase();
+        const kSafe = fbSafeKey(kRaw);
+        if (typeof state.wholesaleCatalog[kSafe] === 'number') return state.wholesaleCatalog[kSafe];
+        if (typeof state.wholesaleCatalog[kRaw] === 'number') return state.wholesaleCatalog[kRaw];
         const p = state.presets.find(x => x.name && x.name.trim().toLowerCase() === k);
         return (p && typeof p.wholesalePrice === 'number') ? p.wholesalePrice : 0;
       }
@@ -1128,7 +1150,12 @@
           const cc = getJSON(STORAGE_KEYS.CREDIT_CUSTOMERS, []); if (Array.isArray(cc)) { const cClean = cleanArr(cc); cClean.forEach(updateCustomerTotals); state.creditCustomers = cClean; }
           const ds = getJSON(STORAGE_KEYS.DEBT_SUPPLIERS, []); if (Array.isArray(ds)) { const dClean = cleanArr(ds); dClean.forEach(updateSupplierTotals); state.debtSuppliers = dClean; }
           const pr = getJSON(STORAGE_KEYS.PRESETS, null); if (Array.isArray(pr) && pr.length) state.presets = cleanArr(pr);
-          const wc = getJSON(STORAGE_KEYS.WHOLESALE_CATALOG, {}); if (wc && typeof wc === 'object') state.wholesaleCatalog = wc;
+          const wc = getJSON(STORAGE_KEYS.WHOLESALE_CATALOG, {});
+          if (wc && typeof wc === 'object') {
+            const cleanWc = {};
+            Object.keys(wc).forEach(k => { const v = Number(wc[k]); if (Number.isFinite(v) && v >= 0) cleanWc[fbSafeKey(k)] = v; });
+            state.wholesaleCatalog = cleanWc;
+          }
           const pins = getJSON(STORAGE_KEYS.USER_PINS, null);
           if (pins && typeof pins === 'object') state.userPins = Object.assign({}, DEFAULT_USER_PINS, pins);
 
@@ -1311,11 +1338,30 @@
           lastSyncId = sid;
           isWriting = true;
 
+          // Firebase RTDB forbids keys containing . # $ [ ] / (HTTP 400!)
+          const safeWholesale = {};
+          if (state.wholesaleCatalog && typeof state.wholesaleCatalog === 'object') {
+            Object.keys(state.wholesaleCatalog).forEach(k => {
+              const v = Number(state.wholesaleCatalog[k]);
+              if (Number.isFinite(v) && v >= 0) safeWholesale[fbSafeKey(k)] = v;
+            });
+          }
+          const safePins = {};
+          Object.keys(state.userPins || DEFAULT_USER_PINS).forEach(k => {
+            const sk = String(k || '').replace(/[.#$\[\]/]/g, '').trim();
+            if (sk) safePins[sk] = String(state.userPins[k] || '');
+          });
           const rawPayload = {
-            sales: state.sales, stockNeeds: state.stockNeeds, inventory: state.inventory,
-            creditCustomers: state.creditCustomers, debtSuppliers: state.debtSuppliers,
-            presets: state.presets, wholesaleCatalog: state.wholesaleCatalog, userPins: state.userPins,
-            updatedBy: state.activeUser || 'المحل', deviceId, syncId: sid, timestamp: nowTs
+            sales: sanitizeForFirebase(state.sales),
+            stockNeeds: sanitizeForFirebase(state.stockNeeds),
+            inventory: sanitizeForFirebase(state.inventory),
+            creditCustomers: sanitizeForFirebase(state.creditCustomers),
+            debtSuppliers: sanitizeForFirebase(state.debtSuppliers),
+            presets: sanitizeForFirebase(state.presets),
+            wholesaleCatalog: safeWholesale,
+            userPins: safePins,
+            updatedBy: String(state.activeUser || 'المحل'),
+            deviceId, syncId: sid, timestamp: nowTs
           };
           const cleanPayload = JSON.parse(JSON.stringify(rawPayload));
 
@@ -1337,8 +1383,12 @@
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(cleanPayload)
-          }).then(res => {
-            if (!res.ok) throw new Error('HTTP ' + res.status);
+          }).then(async res => {
+            if (!res.ok) {
+              let detail = '';
+              try { detail = await res.text(); } catch (e) {}
+              throw new Error('HTTP ' + res.status + (detail ? ': ' + detail.slice(0, 80) : ''));
+            }
             finishWrite(true);
           }).catch(err => finishWrite(false, err && err.message));
 
@@ -1537,7 +1587,7 @@
         listEl.querySelectorAll('.save-w').forEach(b => b.addEventListener('click', () => {
           const id = b.dataset.savew, inp = Array.from(listEl.querySelectorAll('[data-wid]')).find(el => el.dataset.wid === id);
           const val = Math.max(0, parseNum(inp?.value, 0)), s = state.sales.find(x => String(x.id) === String(id));
-          if (s) { s.wholesalePrice = val; if (val > 0) state.wholesaleCatalog[String(s.name || '').trim().toLowerCase()] = val; saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم حفظ ثمن الجملة 💾'); renderAll(); }
+          if (s) { s.wholesalePrice = val; if (val > 0) state.wholesaleCatalog[fbSafeKey(s.name)] = val; saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم حفظ ثمن الجملة 💾'); renderAll(); }
         }));
       }
 
