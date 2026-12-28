@@ -95,7 +95,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow">⚡</div>
           <div class="truncate">
-            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v3.2</span></h1>
+            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v3.3</span></h1>
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
               <span id="sync-status">وضع محلي</span>
@@ -1135,7 +1135,7 @@
         const kSafe = fbSafeKey(kRaw);
         if (typeof state.wholesaleCatalog[kSafe] === 'number') return state.wholesaleCatalog[kSafe];
         if (typeof state.wholesaleCatalog[kRaw] === 'number') return state.wholesaleCatalog[kRaw];
-        const p = state.presets.find(x => x.name && x.name.trim().toLowerCase() === k);
+        const p = state.presets.find(x => x.name && x.name.trim().toLowerCase() === kRaw);
         return (p && typeof p.wholesalePrice === 'number') ? p.wholesalePrice : 0;
       }
 
