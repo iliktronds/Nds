@@ -95,7 +95,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow">⚡</div>
           <div class="truncate">
-            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v2.8</span></h1>
+            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v2.9</span></h1>
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
               <span id="sync-status">وضع محلي</span>
@@ -1223,11 +1223,50 @@
         const deviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
         const FB_REST_URL = 'https://nour-phone-stock1-default-rtdb.europe-west1.firebasedatabase.app/electro_noureddine_main_shop_v1.json';
         let lastSyncId = '';
-        let lastLocalMutationTs = Number(localStorage.getItem(STORAGE_KEYS.LAST_MUTATION_TS) || 0) || 0;
-        let hasPendingSync = localStorage.getItem(STORAGE_KEYS.PENDING_SYNC) === 'true';
+        let lastLocalMutationTs = 0;
+        let hasPendingSync = false;
         let activePushPromise = null;
         let shopRef = null;
         let localChannel = null;
+
+        // Track explicitly deleted IDs so multi-device merges never resurrect deleted records
+        let localDeletedIds = new Set();
+        try {
+          const savedDel = JSON.parse(localStorage.getItem('electro_deleted_ids_v1') || '[]');
+          if (Array.isArray(savedDel)) localDeletedIds = new Set(savedDel);
+        } catch (e) {}
+
+        function recordDeletedId(id) {
+          if (!id) return;
+          localDeletedIds.add(String(id));
+          if (localDeletedIds.size > 300) {
+            const arr = Array.from(localDeletedIds);
+            localDeletedIds = new Set(arr.slice(arr.length - 300));
+          }
+          try { localStorage.setItem('electro_deleted_ids_v1', JSON.stringify(Array.from(localDeletedIds))); } catch (e) {}
+        }
+
+        function mergeArraysById(localArr, remoteArr, preferLocal) {
+          const l = Array.isArray(localArr) ? localArr.filter(x => x && typeof x === 'object') : [];
+          const r = Array.isArray(remoteArr) ? remoteArr.filter(x => x && typeof x === 'object') : [];
+          const map = new Map();
+          const order = [];
+          const addItem = (item, fromLocal) => {
+            const id = item.id != null ? String(item.id) : null;
+            if (!id) { order.push(item); return; }
+            if (localDeletedIds.has(id)) return;
+            if (!map.has(id)) {
+              map.set(id, item);
+              order.push(id);
+            } else if (preferLocal === fromLocal) {
+              map.set(id, item);
+            }
+          };
+          // Put remote first so when preferLocal=true, local edits win on matching IDs
+          r.forEach(item => addItem(item, false));
+          l.forEach(item => addItem(item, true));
+          return order.map(k => (typeof k === 'string' ? map.get(k) : k)).filter(Boolean);
+        }
 
         try {
           if (typeof BroadcastChannel !== 'undefined') {
@@ -1246,14 +1285,12 @@
         function applyRemote(data, fromNetwork = true) {
           if (!data || typeof data !== 'object') return;
           if (data.syncId && data.syncId === lastSyncId) return;
-          if (fromNetwork) {
-            const remoteTs = Number(data.timestamp || 0);
-            if (hasPendingSync || (lastLocalMutationTs > 0 && remoteTs < lastLocalMutationTs)) {
-              // Local device has newer unsynced changes — protect them and push UP to Firebase!
-              if (state.syncToCloud) state.syncToCloud();
-              return;
-            }
+          // Merge remote deletedIds so deletions propagate across devices too
+          if (Array.isArray(data.deletedIds)) {
+            data.deletedIds.forEach(id => { if (id) localDeletedIds.add(String(id)); });
+            try { localStorage.setItem('electro_deleted_ids_v1', JSON.stringify(Array.from(localDeletedIds).slice(-300))); } catch (e) {}
           }
+          const keepLocalOnConflict = Boolean(fromNetwork && hasPendingSync);
           let changed = false;
 
           if (data.userPins && typeof data.userPins === 'object') {
@@ -1270,23 +1307,38 @@
 
           const toArr = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : (v && typeof v === 'object' ? Object.values(v).filter(x => x && typeof x === 'object') : null);
           const hasSnapshot = Boolean(data.syncId || data.timestamp);
+
           const rSales = toArr(data.sales) ?? (hasSnapshot ? [] : null);
-          if (rSales !== null && JSON.stringify(rSales) !== JSON.stringify(state.sales)) { state.sales = rSales; changed = true; }
+          if (rSales !== null) {
+            const mergedSales = keepLocalOnConflict ? mergeArraysById(state.sales, rSales, true) : mergeArraysById(rSales, state.sales, true);
+            const filteredSales = mergedSales.filter(x => !localDeletedIds.has(String(x.id)));
+            if (JSON.stringify(filteredSales) !== JSON.stringify(state.sales)) { state.sales = filteredSales; changed = true; }
+          }
 
           const rStock = toArr(data.stockNeeds) ?? (hasSnapshot ? [] : null);
-          if (rStock !== null && JSON.stringify(rStock) !== JSON.stringify(state.stockNeeds)) { state.stockNeeds = rStock; changed = true; }
+          if (rStock !== null) {
+            const mergedStock = keepLocalOnConflict ? mergeArraysById(state.stockNeeds, rStock, true) : mergeArraysById(rStock, state.stockNeeds, true);
+            const filteredStock = mergedStock.filter(x => !localDeletedIds.has(String(x.id)));
+            if (JSON.stringify(filteredStock) !== JSON.stringify(state.stockNeeds)) { state.stockNeeds = filteredStock; changed = true; }
+          }
 
           const rInv = toArr(data.inventory) ?? (hasSnapshot ? [] : null);
-          if (rInv !== null && JSON.stringify(rInv) !== JSON.stringify(state.inventory)) { state.inventory = rInv; changed = true; }
+          if (rInv !== null) {
+            const mergedInv = keepLocalOnConflict ? mergeArraysById(state.inventory, rInv, true) : mergeArraysById(rInv, state.inventory, true);
+            const filteredInv = mergedInv.filter(x => !localDeletedIds.has(String(x.id)));
+            if (JSON.stringify(filteredInv) !== JSON.stringify(state.inventory)) { state.inventory = filteredInv; changed = true; }
+          }
 
           const rCust = toArr(data.creditCustomers) ?? (hasSnapshot ? [] : null);
           if (rCust !== null) {
             rCust.forEach(c => {
               if (!c.id) c.id = 'CRD-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
               c.items = toArr(c.items) || [];
-              updateCustomerTotals(c);
             });
-            if (JSON.stringify(rCust) !== JSON.stringify(state.creditCustomers)) { state.creditCustomers = rCust; changed = true; }
+            const mergedCust = keepLocalOnConflict ? mergeArraysById(state.creditCustomers, rCust, true) : mergeArraysById(rCust, state.creditCustomers, true);
+            const filteredCust = mergedCust.filter(x => !localDeletedIds.has(String(x.id)));
+            filteredCust.forEach(updateCustomerTotals);
+            if (JSON.stringify(filteredCust) !== JSON.stringify(state.creditCustomers)) { state.creditCustomers = filteredCust; changed = true; }
           }
 
           const rSupp = toArr(data.debtSuppliers) ?? (hasSnapshot ? [] : null);
@@ -1294,9 +1346,11 @@
             rSupp.forEach(d => {
               if (!d.id) d.id = 'DBT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
               d.items = toArr(d.items) || [];
-              updateSupplierTotals(d);
             });
-            if (JSON.stringify(rSupp) !== JSON.stringify(state.debtSuppliers)) { state.debtSuppliers = rSupp; changed = true; }
+            const mergedSupp = keepLocalOnConflict ? mergeArraysById(state.debtSuppliers, rSupp, true) : mergeArraysById(rSupp, state.debtSuppliers, true);
+            const filteredSupp = mergedSupp.filter(x => !localDeletedIds.has(String(x.id)));
+            filteredSupp.forEach(updateSupplierTotals);
+            if (JSON.stringify(filteredSupp) !== JSON.stringify(state.debtSuppliers)) { state.debtSuppliers = filteredSupp; changed = true; }
           }
 
           if (data.syncId) lastSyncId = data.syncId;
@@ -1308,6 +1362,10 @@
             saveLocalState();
             renderAll();
             if (fromNetwork && state.activeUser) showToast(`تحديث فوري من Firebase${data.updatedBy ? ' (' + data.updatedBy + ')' : ''} ⚡☁️`);
+          }
+          // If this device had local items merged in that weren't in the remote snapshot, push them up so both phones match!
+          if (fromNetwork && hasPendingSync && state.syncToCloud) {
+            state.syncToCloud();
           }
         }
 
@@ -1334,6 +1392,7 @@
             sales: state.sales, stockNeeds: state.stockNeeds, inventory: state.inventory,
             creditCustomers: state.creditCustomers, debtSuppliers: state.debtSuppliers,
             presets: state.presets, wholesaleCatalog: state.wholesaleCatalog, userPins: state.userPins,
+            deletedIds: Array.from(localDeletedIds).slice(-300),
             updatedBy: state.activeUser || 'المحل', deviceId, syncId: sid, timestamp: nowTs
           };
           const cleanPayload = JSON.parse(JSON.stringify(rawPayload));
@@ -1351,6 +1410,7 @@
             markLocalSynced(nowTs);
             setUI(true, 'سحابة Firebase فورية ☁️⚡');
           }).catch(err => {
+            hasPendingSync = false;
             console.error('Firebase REST fallback error:', err);
             setUI(false, 'محفوظ محلياً (بانتظار النت)');
           });
@@ -1374,6 +1434,7 @@
         }
         state.syncToCloud = pushToCloud;
         state.hasPendingSync = () => hasPendingSync;
+        state.markDeleted = recordDeletedId;
 
         try {
           if (typeof firebase === 'undefined') { setUI(false, 'وضع محلي'); return; }
@@ -1638,7 +1699,7 @@
         }));
         box.querySelectorAll('.s-del').forEach(b => b.addEventListener('click', () => {
           confirmBox('هل أنت متأكد من حذف هذه البيعة؟', () => {
-            state.sales = state.sales.filter(x => String(x.id) !== String(b.dataset.id));
+            state.markDeleted?.(b.dataset.id); state.sales = state.sales.filter(x => String(x.id) !== String(b.dataset.id));
             saveLocalState(); state.syncToCloud?.(); showToast('تم الحذف 🗑️'); renderAll();
           });
         }));
@@ -1684,7 +1745,7 @@
           document.getElementById('modal-edit-stock').classList.remove('hidden');
         }));
         box.querySelectorAll('.st-del').forEach(b => b.addEventListener('click', () => {
-          state.stockNeeds = state.stockNeeds.filter(x => String(x.id) !== String(b.dataset.id));
+          state.markDeleted?.(b.dataset.id); state.stockNeeds = state.stockNeeds.filter(x => String(x.id) !== String(b.dataset.id));
           saveLocalState(); state.syncToCloud?.(); showToast('تم الحذف 🗑️'); renderStock();
         }));
       }
@@ -1759,7 +1820,7 @@
         }));
         cBox.querySelectorAll('.c-del').forEach(b => b.addEventListener('click', () => {
           confirmBox('حذف حساب هذا الزبون بالكامل؟', () => {
-            state.creditCustomers = state.creditCustomers.filter(x => String(x.id) !== String(b.dataset.id));
+            state.markDeleted?.(b.dataset.id); state.creditCustomers = state.creditCustomers.filter(x => String(x.id) !== String(b.dataset.id));
             saveLocalState(); state.syncToCloud?.(); showToast('تم حذف الحساب 🗑️'); renderCredit();
           });
         }));
@@ -1809,7 +1870,7 @@
         }));
         sBox.querySelectorAll('.d-del').forEach(b => b.addEventListener('click', () => {
           confirmBox('حذف سجل هذا المحل بالكامل؟', () => {
-            state.debtSuppliers = state.debtSuppliers.filter(x => String(x.id) !== String(b.dataset.id));
+            state.markDeleted?.(b.dataset.id); state.debtSuppliers = state.debtSuppliers.filter(x => String(x.id) !== String(b.dataset.id));
             saveLocalState(); state.syncToCloud?.(); showToast('تم الحذف 🗑️'); renderCredit();
           });
         }));
@@ -1885,7 +1946,7 @@
           document.getElementById('modal-edit-inventory').classList.remove('hidden');
         }));
         box.querySelectorAll('.iv-del').forEach(b => b.addEventListener('click', () => {
-          confirmBox('حذف هذه السلعة من المخزون؟', () => { state.inventory = state.inventory.filter(x => String(x.id) !== String(b.dataset.id)); saveLocalState(); state.syncToCloud?.(); renderInventory(); });
+          confirmBox('حذف هذه السلعة من المخزون؟', () => { state.markDeleted?.(b.dataset.id); state.inventory = state.inventory.filter(x => String(x.id) !== String(b.dataset.id)); saveLocalState(); state.syncToCloud?.(); renderInventory(); });
         }));
       }
 
@@ -2390,7 +2451,7 @@
           showToast('تم تصدير ملف Excel (CSV) 📊');
         });
         document.getElementById('btn-clear-all-sales')?.addEventListener('click', () => {
-          confirmBox('هل أنت متأكد من تصفير جميع المبيعات؟', () => { state.sales = []; saveLocalState(); state.syncToCloud?.(); renderAll(); document.getElementById('manager-modal').classList.add('hidden'); showToast('تم تصفير المبيعات 🗑️'); });
+          confirmBox('هل أنت متأكد من تصفير جميع المبيعات؟', () => { state.sales.forEach(s => state.markDeleted?.(s.id)); state.sales = []; saveLocalState(); state.syncToCloud?.(); renderAll(); document.getElementById('manager-modal').classList.add('hidden'); showToast('تم تصفير المبيعات 🗑️'); });
         });
       }
 
@@ -2518,6 +2579,7 @@
 
       // ==================== BOOTSTRAP ====================
       function init() {
+        try { localStorage.removeItem(STORAGE_KEYS.PENDING_SYNC); localStorage.removeItem(STORAGE_KEYS.LAST_MUTATION_TS); } catch (e) {}
         loadLocalData();
         setupLoginGate();
         setupEvents();
