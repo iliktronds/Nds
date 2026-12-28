@@ -221,7 +221,7 @@
           <div id="quick-presets-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
         </div>
 
-        <form id="sale-form" class="space-y-3">
+        <form id="sale-form" novalidate class="space-y-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع السلعة (الفرع):</label>
             <select id="input-sale-category" required
@@ -257,14 +257,14 @@
             </div>
             <div class="sm:col-span-3">
               <label class="block text-xs font-bold text-slate-700 mb-1">ثمن البيع (DH):</label>
-              <input type="number" id="input-item-price" placeholder="230" min="0" step="any" required
+              <input type="text" inputmode="decimal" id="input-item-price" placeholder="230" min="0" step="any" required
                 class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-center text-sm font-black text-emerald-700 focus:bg-white focus:border-emerald-500 outline-none">
             </div>
             <div class="sm:col-span-3">
               <label class="block text-xs font-bold text-slate-700 mb-1">الكمية:</label>
               <div class="flex items-center bg-slate-50 border border-slate-300 rounded-xl overflow-hidden">
                 <button type="button" id="btn-dec-qty" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 font-black text-xs cursor-pointer">-</button>
-                <input type="number" id="input-item-qty" value="1" min="1" required class="w-full p-2 bg-transparent text-center text-xs font-black outline-none">
+                <input type="text" inputmode="numeric" id="input-item-qty" value="1" min="1" required class="w-full p-2 bg-transparent text-center text-xs font-black outline-none">
                 <button type="button" id="btn-inc-qty" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 font-black text-xs cursor-pointer">+</button>
               </div>
             </div>
@@ -290,7 +290,7 @@
             </div>
           </div>
 
-          <button type="submit"
+          <button type="button" id="btn-submit-sale"
             class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black rounded-xl text-xs sm:text-sm shadow-md transition cursor-pointer">
             ✅ تأكيد وتقييد البيعة باسم (<span id="submit-seller-label">--</span>)
           </button>
@@ -372,7 +372,7 @@
         </div>
         <div id="voice-status-box" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold text-center">🎙️ جاري الاستماع... تكلم دابا</div>
 
-        <form id="stock-form" class="space-y-3 pt-2 border-t border-slate-100">
+        <form id="stock-form" novalidate class="space-y-3 pt-2 border-t border-slate-100">
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div class="sm:col-span-4">
               <label class="block text-xs font-bold text-slate-700 mb-1">الفرع / النوع:</label>
@@ -388,7 +388,7 @@
             </div>
             <div class="sm:col-span-2">
               <label class="block text-xs font-bold text-slate-700 mb-1">الكمية:</label>
-              <input type="number" id="input-stock-qty" value="1" min="1" required class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-center text-xs font-black">
+              <input type="text" inputmode="numeric" id="input-stock-qty" value="1" min="1" required class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-center text-xs font-black">
             </div>
             <div class="sm:col-span-2">
               <label class="block text-xs font-bold text-slate-700 mb-1">الأولوية:</label>
@@ -397,7 +397,7 @@
               </select>
             </div>
           </div>
-          <button type="submit" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">
+          <button type="button" id="btn-submit-stock" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">
             ➕ إضافة للسلعة لي خاصا باسم (<span id="stock-seller-label">--</span>)
           </button>
         </form>
@@ -443,7 +443,7 @@
       <div id="subview-credit-customers" class="space-y-4">
         <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
           <h3 class="font-black text-sm text-slate-900">💳 تقييد كريدي جديد على زبون</h3>
-          <form id="customer-credit-form" class="space-y-3">
+          <form id="customer-credit-form" novalidate class="space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input type="text" id="credit-cust-name" placeholder="اسم الزبون (مثلا: عامير)" required autocomplete="off" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold">
               <input type="tel" id="credit-cust-phone" placeholder="رقم الهاتف للواتساب (اختياري)" autocomplete="off" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold">
@@ -466,7 +466,7 @@
                 </div>
               </div>
             </div>
-            <button type="submit" class="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">💾 حفظ وتقييد الكريدي</button>
+            <button type="button" id="btn-submit-customer-credit" class="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">💾 حفظ وتقييد الكريدي</button>
           </form>
         </section>
 
@@ -486,7 +486,7 @@
       <div id="subview-credit-suppliers" class="hidden space-y-4">
         <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
           <h3 class="font-black text-sm text-slate-900">🏪 تقييد دين لمحل أو مورد (كيتسالوني الناس)</h3>
-          <form id="supplier-debt-form" class="space-y-3">
+          <form id="supplier-debt-form" novalidate class="space-y-3">
             <div class="flex items-center gap-4 text-xs font-bold bg-amber-50 p-2.5 rounded-xl border border-amber-200">
               <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="supp_mode" id="supp-mode-new" value="new" checked class="accent-amber-600"> محل جديد ✨</label>
               <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="supp_mode" id="supp-mode-existing" value="existing" class="accent-amber-600"> محل مسجل 👥</label>
@@ -505,7 +505,7 @@
                 <input type="number" placeholder="عطيتو DH" min="0" step="any" value="0" class="row-supp-item-paid sm:col-span-3 p-2 bg-white border border-slate-300 rounded-lg text-xs font-black text-emerald-600 text-center">
               </div>
             </div>
-            <button type="submit" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">💾 تقييد الدين فالسجل</button>
+            <button type="button" id="btn-submit-supplier-debt" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">💾 تقييد الدين فالسجل</button>
           </form>
         </section>
 
@@ -546,7 +546,7 @@
 
       <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
         <h2 class="font-black text-sm sm:text-base text-slate-900">📥 تقييد سلعة جديدة دخلات للمخزون</h2>
-        <form id="form-add-inventory" class="space-y-3">
+        <form id="form-add-inventory" novalidate class="space-y-3">
           <select id="input-inventory-category" required class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-black">
             <option value="افشور">📱 افشور</option><option value="باتري">🔋 باتري</option><option value="5D">🛡️ 5D</option>
             <option value="زاج عادي">🔲 زاج عادي</option><option value="بوشيط">💼 بوشيط</option><option value="شارجورات">🔌 شارجورات</option>
@@ -556,17 +556,17 @@
             <input type="text" id="input-inv-name" placeholder="اسم السلعة / الموديل..." required class="sm:col-span-5 p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold">
             <div class="sm:col-span-2 flex items-center bg-slate-50 border border-slate-300 rounded-xl overflow-hidden">
               <button type="button" id="btn-dec-inv-qty" class="px-2.5 py-2 bg-slate-200 font-black text-xs cursor-pointer">-</button>
-              <input type="number" id="input-inv-qty" value="1" min="1" required class="w-full p-1.5 bg-transparent text-center text-xs font-black outline-none">
+              <input type="text" inputmode="numeric" id="input-inv-qty" value="1" min="1" required class="w-full p-1.5 bg-transparent text-center text-xs font-black outline-none">
               <button type="button" id="btn-inc-inv-qty" class="px-2.5 py-2 bg-slate-200 font-black text-xs cursor-pointer">+</button>
             </div>
-            <input type="number" id="input-inv-buy-price" placeholder="الشراء DH 👑" min="0" step="any" class="sm:col-span-2 p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-center text-xs font-black">
-            <input type="number" id="input-inv-sell-price" placeholder="البيع DH 👥" min="0" step="any" required class="sm:col-span-3 p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-center text-xs font-black">
+            <input type="text" inputmode="decimal" id="input-inv-buy-price" placeholder="الشراء DH 👑" min="0" step="any" class="sm:col-span-2 p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-center text-xs font-black">
+            <input type="text" inputmode="decimal" id="input-inv-sell-price" placeholder="البيع DH 👥" min="0" step="any" required class="sm:col-span-3 p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-center text-xs font-black">
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <input type="text" id="input-inv-supplier" placeholder="المورد (اختياري)" class="p-2 bg-slate-50 border border-slate-300 rounded-xl font-bold">
             <input type="text" id="input-inv-notes" placeholder="ملاحظة / مكان التخزين (اختياري)" class="p-2 bg-slate-50 border border-slate-300 rounded-xl font-bold">
           </div>
-          <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">📥 حفظ فالمخزون المتوفر</button>
+          <button type="button" id="btn-submit-inventory" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs sm:text-sm shadow cursor-pointer">📥 حفظ فالمخزون المتوفر</button>
         </form>
       </section>
 
@@ -591,14 +591,14 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl text-right space-y-3">
       <div class="flex justify-between items-center border-b pb-2"><h4 class="font-black text-sm">➕ زيادة سلعة لحساب الزبون</h4><button type="button" data-close-modal="modal-add-item-to-cust" class="font-bold text-slate-400 cursor-pointer">✕</button></div>
       <p id="modal-target-cust-name" class="text-xs font-black text-rose-600 bg-rose-50 p-2 rounded-xl">--</p>
-      <form id="form-modal-add-item" class="space-y-2.5 text-xs">
+      <form id="form-modal-add-item" novalidate class="space-y-2.5 text-xs">
         <select id="modal-new-item-type" class="w-full p-2.5 bg-slate-50 border rounded-xl font-black"><option value="cust_owes_shop">📤 خدا الزبون (كنسالوه)</option><option value="shop_owes_cust">📥 خديت من عندو (كيتسالنا)</option></select>
         <input type="text" id="modal-new-item-name" placeholder="اسم السلعة..." required class="w-full p-2.5 bg-slate-50 border rounded-xl font-bold">
         <div class="grid grid-cols-2 gap-2">
           <input type="number" id="modal-new-item-total" placeholder="الثمن DH" min="0" step="any" required class="p-2.5 bg-slate-50 border rounded-xl text-center font-black">
           <input type="number" id="modal-new-item-paid" placeholder="التسبيق DH" min="0" step="any" value="0" class="p-2.5 bg-slate-50 border rounded-xl text-center font-black text-emerald-600">
         </div>
-        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-add-item-to-cust" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="submit" class="px-4 py-2 bg-rose-600 text-white rounded-xl font-black cursor-pointer">💾 إضافة</button></div>
+        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-add-item-to-cust" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="button" id="btn-submit-modal-add-item" class="px-4 py-2 bg-rose-600 text-white rounded-xl font-black cursor-pointer">💾 إضافة</button></div>
       </form>
     </div>
   </div>
@@ -608,13 +608,13 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl text-right space-y-3">
       <div class="flex justify-between items-center border-b pb-2"><h4 class="font-black text-sm">➕ زيادة دين للمحل</h4><button type="button" data-close-modal="modal-add-item-to-supp-debt" class="font-bold text-slate-400 cursor-pointer">✕</button></div>
       <p id="modal-target-supp-name" class="text-xs font-black text-amber-900 bg-amber-50 p-2 rounded-xl">--</p>
-      <form id="form-modal-add-supp-item" class="space-y-2.5 text-xs">
+      <form id="form-modal-add-supp-item" novalidate class="space-y-2.5 text-xs">
         <input type="text" id="modal-new-supp-item-name" placeholder="اسم السلعة..." required class="w-full p-2.5 bg-slate-50 border rounded-xl font-bold">
         <div class="grid grid-cols-2 gap-2">
           <input type="number" id="modal-new-supp-item-total" placeholder="الثمن DH" min="0" step="any" required class="p-2.5 bg-slate-50 border rounded-xl text-center font-black">
           <input type="number" id="modal-new-supp-item-paid" placeholder="عطيتو DH" min="0" step="any" value="0" class="p-2.5 bg-slate-50 border rounded-xl text-center font-black text-emerald-600">
         </div>
-        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-add-item-to-supp-debt" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-xl font-black cursor-pointer">💾 إضافة</button></div>
+        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-add-item-to-supp-debt" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="button" id="btn-submit-modal-add-supp-item" class="px-4 py-2 bg-amber-600 text-white rounded-xl font-black cursor-pointer">💾 إضافة</button></div>
       </form>
     </div>
   </div>
@@ -624,7 +624,7 @@
     <div class="bg-white rounded-2xl max-w-xs w-full p-5 space-y-3 shadow-2xl text-right">
       <h4 class="font-black text-sm">💵 تسديد دفعة من الكريدي</h4>
       <p id="partial-pay-name" class="text-xs text-slate-600 font-bold">--</p>
-      <input type="number" id="input-partial-amount" min="1" step="any" placeholder="المبلغ المدفوع (DH)" class="w-full p-2.5 bg-slate-50 border-2 border-emerald-400 rounded-xl text-center font-black text-base text-emerald-700 outline-none">
+      <input type="text" inputmode="decimal" id="input-partial-amount" min="1" step="any" placeholder="المبلغ المدفوع (DH)" class="w-full p-2.5 bg-slate-50 border-2 border-emerald-400 rounded-xl text-center font-black text-base text-emerald-700 outline-none">
       <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-partial-payment" class="px-3 py-1.5 bg-slate-100 rounded-xl text-xs font-bold cursor-pointer">إلغاء</button><button type="button" id="btn-confirm-partial" class="px-4 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-black cursor-pointer">تأكيد ✅</button></div>
     </div>
   </div>
@@ -634,7 +634,7 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl text-right space-y-3">
       <div class="flex justify-between items-center border-b pb-2"><h4 class="font-black text-sm">📦 إرسال للنواقص</h4><button type="button" data-close-modal="modal-send-sale-to-stock" class="font-bold text-slate-400 cursor-pointer">✕</button></div>
       <p id="send-stock-sale-info" class="text-xs font-bold text-amber-800 bg-amber-50 p-2 rounded-xl">--</p>
-      <form id="form-send-sale-to-stock" class="space-y-2.5 text-xs">
+      <form id="form-send-sale-to-stock" novalidate class="space-y-2.5 text-xs">
         <input type="text" id="send-stock-name" required class="w-full p-2.5 bg-slate-50 border rounded-xl font-bold">
         <select id="send-stock-category" class="w-full p-2.5 bg-slate-50 border rounded-xl font-bold">
           <option value="افشور">📱 افشور</option><option value="5D">🛡️ 5D</option><option value="زاج عادي">🔲 زاج عادي</option><option value="بوشيط">💼 بوشيط</option>
@@ -644,7 +644,7 @@
           <input type="number" id="send-stock-qty" min="1" value="1" required class="p-2.5 bg-slate-50 border rounded-xl text-center font-black">
           <select id="send-stock-priority" class="p-2.5 bg-slate-50 border rounded-xl font-bold"><option value="عادي">عادي ⚪</option><option value="طلب زبون">طلب زبون 🟡</option><option value="مستعجل بزاف">مستعجل 🔴</option></select>
         </div>
-        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-send-sale-to-stock" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="submit" class="px-4 py-2 bg-amber-500 text-slate-950 rounded-xl font-black cursor-pointer">📦 تأكيد</button></div>
+        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-send-sale-to-stock" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="button" id="btn-submit-send-stock" class="px-4 py-2 bg-amber-500 text-slate-950 rounded-xl font-black cursor-pointer">📦 تأكيد</button></div>
       </form>
     </div>
   </div>
@@ -653,7 +653,7 @@
   <div id="modal-edit-sale" class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl text-right space-y-3">
       <div class="flex justify-between items-center border-b pb-2"><h4 class="font-black text-sm">✏️ تعديل البيع وثمن الجملة</h4><button type="button" data-close-modal="modal-edit-sale" class="font-bold text-slate-400 cursor-pointer">✕</button></div>
-      <form id="form-edit-sale" class="space-y-2.5 text-xs">
+      <form id="form-edit-sale" novalidate class="space-y-2.5 text-xs">
         <input type="hidden" id="edit-sale-id">
         <div class="grid grid-cols-2 gap-2">
           <select id="edit-sale-category" class="p-2 bg-slate-50 border rounded-xl font-bold">
@@ -669,7 +669,7 @@
         </div>
         <select id="edit-sale-delivery-status" class="w-full p-2 bg-slate-50 border rounded-xl font-black"><option value="delivered">✅ خرج وتخلص</option><option value="in_shop">⏳ مازال فالمحل</option></select>
         <select id="edit-sale-seller" class="w-full p-2 bg-slate-50 border rounded-xl font-bold"><option value="نورالدين">نورالدين</option><option value="ايوب">ايوب</option><option value="عبد الله">عبد الله</option></select>
-        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-edit-sale" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-black cursor-pointer">💾 حفظ</button></div>
+        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-edit-sale" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="button" id="btn-submit-edit-sale" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-black cursor-pointer">💾 حفظ</button></div>
       </form>
     </div>
   </div>
@@ -678,7 +678,7 @@
   <div id="modal-edit-stock" class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl text-right space-y-3">
       <div class="flex justify-between items-center border-b pb-2"><h4 class="font-black text-sm">✏️ تعديل السلعة لي خاصا</h4><button type="button" data-close-modal="modal-edit-stock" class="font-bold text-slate-400 cursor-pointer">✕</button></div>
-      <form id="form-edit-stock" class="space-y-2.5 text-xs">
+      <form id="form-edit-stock" novalidate class="space-y-2.5 text-xs">
         <input type="hidden" id="edit-stock-id">
         <input type="text" id="edit-stock-name" required class="w-full p-2.5 bg-slate-50 border rounded-xl font-bold">
         <select id="edit-stock-cat" class="w-full p-2.5 bg-slate-50 border rounded-xl font-bold">
@@ -689,7 +689,7 @@
           <input type="number" id="edit-stock-qty" min="1" required class="p-2.5 bg-slate-50 border rounded-xl text-center font-black">
           <select id="edit-stock-priority" class="p-2.5 bg-slate-50 border rounded-xl font-bold"><option value="عادي">عادي</option><option value="طلب زبون">طلب زبون</option><option value="مستعجل بزاف">مستعجل</option></select>
         </div>
-        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-edit-stock" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="submit" class="px-4 py-2 bg-amber-500 text-slate-950 rounded-xl font-black cursor-pointer">💾 حفظ</button></div>
+        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-edit-stock" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="button" id="btn-submit-edit-stock" class="px-4 py-2 bg-amber-500 text-slate-950 rounded-xl font-black cursor-pointer">💾 حفظ</button></div>
       </form>
     </div>
   </div>
@@ -698,7 +698,7 @@
   <div id="modal-edit-inventory" class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl text-right space-y-3">
       <div class="flex justify-between items-center border-b pb-2"><h4 class="font-black text-sm">✏️ تعديل سلعة المخزون</h4><button type="button" data-close-modal="modal-edit-inventory" class="font-bold text-slate-400 cursor-pointer">✕</button></div>
-      <form id="form-edit-inventory" class="space-y-2.5 text-xs">
+      <form id="form-edit-inventory" novalidate class="space-y-2.5 text-xs">
         <input type="hidden" id="edit-inv-id">
         <select id="edit-inv-category" class="w-full p-2 bg-slate-50 border rounded-xl font-bold">
           <option value="افشور">📱 افشور</option><option value="باتري">🔋 باتري</option><option value="5D">🛡️ 5D</option><option value="زاج عادي">🔲 زاج عادي</option>
@@ -710,7 +710,7 @@
           <div><label class="block font-black text-amber-800 mb-1">الشراء:</label><input type="number" id="edit-inv-buy-price" min="0" step="any" class="w-full p-2 bg-amber-50 border border-amber-300 rounded-xl text-center font-black"></div>
           <div><label class="block font-black text-emerald-800 mb-1">البيع:</label><input type="number" id="edit-inv-sell-price" min="0" step="any" required class="w-full p-2 bg-emerald-50 border border-emerald-300 rounded-xl text-center font-black"></div>
         </div>
-        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-edit-inventory" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-black cursor-pointer">💾 حفظ</button></div>
+        <div class="flex justify-end gap-2 pt-2"><button type="button" data-close-modal="modal-edit-inventory" class="px-3 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">إلغاء</button><button type="button" id="btn-submit-edit-inventory" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-black cursor-pointer">💾 حفظ</button></div>
       </form>
     </div>
   </div>
@@ -944,7 +944,8 @@
       }
 
       function parseNum(val, fallback = 0) {
-        const n = parseFloat(normalizeDigits(val));
+        const cleaned = normalizeDigits(val).replace(/,/g, '.').replace(/[^0-9.-]/g, '');
+        const n = parseFloat(cleaned);
         return Number.isFinite(n) ? n : fallback;
       }
 
@@ -1205,6 +1206,7 @@
         const syncStatus = document.getElementById('sync-status');
         const deviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
         let lastSyncId = '';
+        let lastLocalMutationTs = 0;
         let shopRef = null;
         let localChannel = null;
 
@@ -1225,6 +1227,7 @@
         function applyRemote(data, fromNetwork = true) {
           if (!data || typeof data !== 'object') return;
           if (data.syncId && data.syncId === lastSyncId) return;
+          if (fromNetwork && lastLocalMutationTs > 0 && (!data.timestamp || data.timestamp < lastLocalMutationTs)) return;
           let changed = false;
 
           if (data.userPins && typeof data.userPins === 'object') {
@@ -1278,13 +1281,15 @@
         }
 
         function pushToCloud() {
-          const sid = deviceId + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+          const nowTs = Date.now();
+          lastLocalMutationTs = nowTs;
+          const sid = deviceId + '_' + nowTs.toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           lastSyncId = sid;
           const rawPayload = {
             sales: state.sales, stockNeeds: state.stockNeeds, inventory: state.inventory,
             creditCustomers: state.creditCustomers, debtSuppliers: state.debtSuppliers,
             presets: state.presets, wholesaleCatalog: state.wholesaleCatalog, userPins: state.userPins,
-            updatedBy: state.activeUser || 'المحل', deviceId, syncId: sid, timestamp: Date.now()
+            updatedBy: state.activeUser || 'المحل', deviceId, syncId: sid, timestamp: nowTs
           };
           const cleanPayload = JSON.parse(JSON.stringify(rawPayload));
 
@@ -1853,18 +1858,37 @@
           if (!ShopAudio.isPlaying()) ShopAudio.start();
         });
 
+        function bindFormAction(formId, btnId, handler) {
+          const form = document.getElementById(formId);
+          const btn = document.getElementById(btnId);
+          if (btn) btn.addEventListener('click', e => { e.preventDefault(); handler(form); });
+          if (form) {
+            form.addEventListener('submit', e => { e.preventDefault(); handler(form); });
+            form.addEventListener('keydown', e => {
+              if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+                e.preventDefault();
+                handler(form);
+              }
+            });
+          }
+        }
+
         // Sale Form
         document.querySelectorAll('#sale-cat-quick-pills .sale-form-cat-pill').forEach(b => b.addEventListener('click', () => updateSaleCatUI(b.dataset.cat)));
         document.getElementById('input-sale-category')?.addEventListener('change', e => updateSaleCatUI(e.target.value));
         document.getElementById('input-item-name')?.addEventListener('input', e => { if (e.target.value.trim().length >= 2) updateSaleCatUI(detectCategory(e.target.value)); });
-        document.getElementById('btn-inc-qty')?.addEventListener('click', () => { const el = document.getElementById('input-item-qty'); el.value = Math.max(1, parseInt(el.value || 1, 10)) + 1; });
-        document.getElementById('btn-dec-qty')?.addEventListener('click', () => { const el = document.getElementById('input-item-qty'); const cur = parseInt(el.value || 1, 10); if (cur > 1) el.value = cur - 1; });
+        document.getElementById('btn-inc-qty')?.addEventListener('click', () => { const el = document.getElementById('input-item-qty'); el.value = Math.max(1, parseInt(normalizeDigits(el.value) || '1', 10)) + 1; });
+        document.getElementById('btn-dec-qty')?.addEventListener('click', () => { const el = document.getElementById('input-item-qty'); const cur = parseInt(normalizeDigits(el.value) || '1', 10); if (cur > 1) el.value = cur - 1; });
 
-        document.getElementById('sale-form')?.addEventListener('submit', e => {
-          e.preventDefault();
-          if (!state.activeUser) { logoutUser(); return; }
-          const name = document.getElementById('input-item-name').value.trim();
-          const unitPrice = parseNum(document.getElementById('input-item-price').value, 0);
+        bindFormAction('sale-form', 'btn-submit-sale', form => {
+          if (!state.activeUser) { showToast('يرجى تسجيل الدخول أولاً 🔒', true); logoutUser(); return; }
+          const nameInput = document.getElementById('input-item-name');
+          const priceInput = document.getElementById('input-item-price');
+          const name = nameInput.value.trim();
+          if (!name) { showToast('يرجى كتابة اسم السلعة أو الموديل', true); nameInput.focus(); return; }
+          const rawPrice = normalizeDigits(priceInput.value).trim();
+          if (!rawPrice) { showToast('يرجى كتابة ثمن البيع (DH)', true); priceInput.focus(); return; }
+          const unitPrice = parseNum(rawPrice, 0);
           const qty = Math.max(1, parseInt(normalizeDigits(document.getElementById('input-item-qty').value) || '1', 10));
           const category = document.getElementById('input-sale-category').value;
           const deliveryStatus = document.querySelector('input[name="input-sale-delivery-status"]:checked')?.value || 'delivered';
@@ -1874,7 +1898,7 @@
             seller: state.activeUser, deliveryStatus, deliveredAt: deliveryStatus === 'delivered' ? new Date().toISOString() : null, date: new Date().toISOString()
           });
           saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast(`تم تقييد "${name}" ✅`);
-          e.target.reset();
+          if (form) form.reset();
           document.getElementById('input-item-qty').value = '1';
           updateSaleCatUI('افشور');
           renderAll();
@@ -1912,9 +1936,10 @@
         });
 
         // Stock Needs Form
-        document.getElementById('stock-form')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const name = document.getElementById('input-stock-name').value.trim(); if (!name) return;
+        function handleStockSubmit() {
+          const nameEl = document.getElementById('input-stock-name');
+          const name = nameEl.value.trim();
+          if (!name) { showToast('يرجى كتابة اسم السلعة لي خاصا', true); nameEl.focus(); return; }
           state.stockNeeds.unshift({
             id: 'STK-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
             name, category: document.getElementById('input-stock-category').value,
@@ -1923,10 +1948,11 @@
             addedBy: state.activeUser || 'المحل', date: new Date().toISOString(), status: 'pending'
           });
           saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast(`تم تقييد "${name}" 📦`);
-          document.getElementById('input-stock-name').value = '';
+          nameEl.value = '';
           document.getElementById('input-stock-qty').value = '1';
           renderStock();
-        });
+        }
+        bindFormAction('stock-form', 'btn-submit-stock', handleStockSubmit);
         document.getElementById('filter-stock-pending')?.addEventListener('click', () => {
           state.stockFilter = 'pending';
           setTogglePairActive('filter-stock-pending', 'filter-stock-bought', 'stock-filter-btn px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm font-bold cursor-pointer', 'stock-filter-btn px-2.5 py-1 rounded-md text-slate-500 font-bold cursor-pointer');
@@ -1952,7 +1978,7 @@
             const txt = ev.results[0][0].transcript.trim();
             document.getElementById('input-stock-category').value = detectCategory(txt);
             document.getElementById('input-stock-name').value = txt;
-            document.getElementById('stock-form').dispatchEvent(new Event('submit', { cancelable: true }));
+            handleStockSubmit();
           };
           rec.onerror = rec.onend = () => document.getElementById('voice-status-box').classList.add('hidden');
           rec.start();
@@ -2002,33 +2028,33 @@
           document.getElementById('credit-items-rows-container').appendChild(r);
         });
 
-        document.getElementById('customer-credit-form')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const name = document.getElementById('credit-cust-name').value.trim(), phone = document.getElementById('credit-cust-phone').value.trim(), items = [];
+        bindFormAction('customer-credit-form', 'btn-submit-customer-credit', form => {
+          const nameEl = document.getElementById('credit-cust-name');
+          const name = nameEl.value.trim(), phone = document.getElementById('credit-cust-phone').value.trim(), items = [];
+          if (!name) { showToast('يرجى كتابة اسم الزبون', true); nameEl.focus(); return; }
           document.querySelectorAll('#credit-items-rows-container .credit-item-row').forEach(r => {
             const n = r.querySelector('.row-item-name').value.trim(), tot = parseNum(r.querySelector('.row-item-total').value, 0), paid = parseNum(r.querySelector('.row-item-paid').value, 0);
             if (n) items.push({ id: 'I-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: r.querySelector('.row-item-type').value, name: n, total: tot, paid, date: new Date().toISOString() });
           });
-          if (!name || !items.length) return;
+          if (!items.length) { showToast('يرجى كتابة اسم السلعة وثمنها', true); return; }
           let c = state.creditCustomers.find(x => x.name.trim().toLowerCase() === name.toLowerCase() && x.status !== 'settled');
           if (c) { c.items = (c.items || []).concat(items); if (phone) c.phone = phone; updateCustomerTotals(c); }
           else { c = { id: 'CRD-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), name, phone, date: new Date().toISOString(), addedBy: state.activeUser || 'المحل', items }; updateCustomerTotals(c); state.creditCustomers.unshift(c); }
           saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم تسجيل الكريدي 💳');
-          e.target.reset();
+          if (form) form.reset();
           document.querySelectorAll('#credit-items-rows-container .extra-credit-row').forEach(row => row.remove());
           renderCredit();
         });
 
         document.getElementById('supp-mode-new')?.addEventListener('change', () => { document.getElementById('wrap-supp-existing-select').classList.add('hidden'); document.getElementById('wrap-supp-new-inputs').classList.remove('hidden'); });
         document.getElementById('supp-mode-existing')?.addEventListener('change', () => { document.getElementById('wrap-supp-existing-select').classList.remove('hidden'); document.getElementById('wrap-supp-new-inputs').classList.add('hidden'); });
-        document.getElementById('supplier-debt-form')?.addEventListener('submit', e => {
-          e.preventDefault();
+        bindFormAction('supplier-debt-form', 'btn-submit-supplier-debt', form => {
           const items = [];
           document.querySelectorAll('#supp-debt-items-rows-container .supp-debt-item-row').forEach(r => {
             const n = r.querySelector('.row-supp-item-name').value.trim(), tot = parseNum(r.querySelector('.row-supp-item-total').value, 0), paid = parseNum(r.querySelector('.row-supp-item-paid').value, 0);
             if (n) items.push({ id: 'DI-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: n, total: tot, paid, date: new Date().toISOString() });
           });
-          if (!items.length) return;
+          if (!items.length) { showToast('يرجى كتابة اسم السلعة وثمنها', true); return; }
           if (document.getElementById('supp-mode-existing').checked) {
             const d = state.debtSuppliers.find(x => String(x.id) === String(document.getElementById('select-existing-supp').value));
             if (!d) { showToast('يرجى اختيار المحل المسجل', true); return; }
@@ -2041,7 +2067,7 @@
             updateSupplierTotals(d); state.debtSuppliers.unshift(d);
           }
           saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تم تقييد الدين 🏪');
-          e.target.reset();
+          if (form) form.reset();
           document.getElementById('wrap-supp-existing-select').classList.add('hidden');
           document.getElementById('wrap-supp-new-inputs').classList.remove('hidden');
           renderCredit();
@@ -2051,9 +2077,10 @@
         document.getElementById('btn-inc-inv-qty')?.addEventListener('click', () => { const el = document.getElementById('input-inv-qty'); el.value = Math.max(1, parseInt(el.value || 1, 10)) + 1; });
         document.getElementById('btn-dec-inv-qty')?.addEventListener('click', () => { const el = document.getElementById('input-inv-qty'); const cur = parseInt(el.value || 1, 10); if (cur > 1) el.value = cur - 1; });
         document.getElementById('input-search-inventory')?.addEventListener('input', e => { state.inventorySearchQuery = e.target.value.trim().toLowerCase(); renderInventory(); });
-        document.getElementById('form-add-inventory')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const name = document.getElementById('input-inv-name').value.trim(); if (!name) return;
+        bindFormAction('form-add-inventory', 'btn-submit-inventory', form => {
+          const nameEl = document.getElementById('input-inv-name');
+          const name = nameEl.value.trim();
+          if (!name) { showToast('يرجى كتابة اسم السلعة', true); nameEl.focus(); return; }
           state.inventory.unshift({
             id: 'INV-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
             name, category: document.getElementById('input-inventory-category').value,
@@ -2065,14 +2092,13 @@
             dateAdded: new Date().toISOString()
           });
           saveLocalState(); state.syncToCloud?.(); playCashSound(); showToast('تمت الإضافة للمخزون 📥');
-          e.target.reset();
+          if (form) form.reset();
           document.getElementById('input-inv-qty').value = '1';
           renderInventory();
         });
 
-        // Modals Submits (Single, clean listeners — duplicate removed!)
-        document.getElementById('form-modal-add-item')?.addEventListener('submit', e => {
-          e.preventDefault();
+        // Modals Submits (Direct click + submit bindings so sandboxed iframes never block them)
+        bindFormAction('form-modal-add-item', 'btn-submit-modal-add-item', form => {
           const c = state.creditCustomers.find(x => String(x.id) === String(state.activeTargetCustId));
           if (!c) { showToast('تعذر العثور على الزبون، أعد المحاولة', true); return; }
           const itemName = document.getElementById('modal-new-item-name').value.trim();
@@ -2088,13 +2114,12 @@
           updateCustomerTotals(c);
           saveLocalState(); state.syncToCloud?.(); playCashSound();
           document.getElementById('modal-add-item-to-cust').classList.add('hidden');
-          e.target.reset();
+          if (form) form.reset();
           showToast(`تمت إضافة "${itemName}" لحساب ${c.name} 💳`);
           renderCredit();
         });
 
-        document.getElementById('form-modal-add-supp-item')?.addEventListener('submit', e => {
-          e.preventDefault();
+        bindFormAction('form-modal-add-supp-item', 'btn-submit-modal-add-supp-item', form => {
           const d = state.debtSuppliers.find(x => String(x.id) === String(state.activeTargetSuppId));
           if (!d) { showToast('تعذر العثور على المحل، أعد المحاولة', true); return; }
           const itemName = document.getElementById('modal-new-supp-item-name').value.trim();
@@ -2109,7 +2134,7 @@
           updateSupplierTotals(d);
           saveLocalState(); state.syncToCloud?.(); playCashSound();
           document.getElementById('modal-add-item-to-supp-debt').classList.add('hidden');
-          e.target.reset();
+          if (form) form.reset();
           showToast(`تمت إضافة "${itemName}" لدين ${d.name} 🏪`);
           renderCredit();
         });
@@ -2138,11 +2163,12 @@
           renderCredit();
         });
 
-        document.getElementById('form-send-sale-to-stock')?.addEventListener('submit', e => {
-          e.preventDefault();
+        bindFormAction('form-send-sale-to-stock', 'btn-submit-send-stock', () => {
+          const name = document.getElementById('send-stock-name').value.trim();
+          if (!name) { showToast('يرجى كتابة اسم السلعة', true); return; }
           state.stockNeeds.unshift({
             id: 'STK-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4),
-            name: document.getElementById('send-stock-name').value.trim(),
+            name,
             category: document.getElementById('send-stock-category').value,
             qty: Math.max(1, parseNum(document.getElementById('send-stock-qty').value, 1)),
             priority: document.getElementById('send-stock-priority').value,
@@ -2154,11 +2180,12 @@
           renderStock();
         });
 
-        document.getElementById('form-edit-sale')?.addEventListener('submit', e => {
-          e.preventDefault();
+        bindFormAction('form-edit-sale', 'btn-submit-edit-sale', () => {
           const s = state.sales.find(x => String(x.id) === String(document.getElementById('edit-sale-id').value)); if (!s) return;
+          const name = document.getElementById('edit-sale-name').value.trim();
+          if (!name) { showToast('يرجى كتابة اسم السلعة', true); return; }
           s.category = document.getElementById('edit-sale-category').value;
-          s.name = document.getElementById('edit-sale-name').value.trim();
+          s.name = name;
           s.unitPrice = parseNum(document.getElementById('edit-sale-unit-price').value, 0);
           s.wholesalePrice = parseNum(document.getElementById('edit-sale-wholesale-price').value, 0);
           s.qty = Math.max(1, parseNum(document.getElementById('edit-sale-qty').value, 1));
@@ -2173,10 +2200,11 @@
           renderAll();
         });
 
-        document.getElementById('form-edit-stock')?.addEventListener('submit', e => {
-          e.preventDefault();
+        bindFormAction('form-edit-stock', 'btn-submit-edit-stock', () => {
           const it = state.stockNeeds.find(x => String(x.id) === String(document.getElementById('edit-stock-id').value)); if (!it) return;
-          it.name = document.getElementById('edit-stock-name').value.trim();
+          const name = document.getElementById('edit-stock-name').value.trim();
+          if (!name) { showToast('يرجى كتابة اسم السلعة', true); return; }
+          it.name = name;
           it.category = document.getElementById('edit-stock-cat').value;
           it.qty = Math.max(1, parseNum(document.getElementById('edit-stock-qty').value, 1));
           it.priority = document.getElementById('edit-stock-priority').value;
@@ -2186,11 +2214,12 @@
           renderStock();
         });
 
-        document.getElementById('form-edit-inventory')?.addEventListener('submit', e => {
-          e.preventDefault();
+        bindFormAction('form-edit-inventory', 'btn-submit-edit-inventory', () => {
           const i = state.inventory.find(x => String(x.id) === String(document.getElementById('edit-inv-id').value)); if (!i) return;
+          const name = document.getElementById('edit-inv-name').value.trim();
+          if (!name) { showToast('يرجى كتابة اسم السلعة', true); return; }
           i.category = document.getElementById('edit-inv-category').value;
-          i.name = document.getElementById('edit-inv-name').value.trim();
+          i.name = name;
           i.qty = Math.max(0, parseNum(document.getElementById('edit-inv-qty').value, 0));
           i.sellPrice = parseNum(document.getElementById('edit-inv-sell-price').value, 0);
           if (state.isManager) i.buyPrice = parseNum(document.getElementById('edit-inv-buy-price').value, 0);
