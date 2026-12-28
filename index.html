@@ -95,7 +95,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow">⚡</div>
           <div class="truncate">
-            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v2.7</span></h1>
+            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v2.8</span></h1>
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
               <span id="sync-status">وضع محلي</span>
@@ -905,7 +905,9 @@
         USER_PINS: 'electro_permanent_pins_db',
         ACTIVE_SESSION: 'electro_active_user_session',
         MUSIC_MUTED: 'electro_music_muted_pref',
-        MUSIC_TRACK: 'electro_music_track_pref'
+        MUSIC_TRACK: 'electro_music_track_pref',
+        LAST_MUTATION_TS: 'electro_last_mutation_ts',
+        PENDING_SYNC: 'electro_pending_sync'
       };
 
       const DEFAULT_USER_PINS = { 'نورالدين': '1234', 'ايوب': '2222', 'عبد الله': '3333' };
@@ -1219,8 +1221,11 @@
         const syncDot = document.getElementById('sync-dot');
         const syncStatus = document.getElementById('sync-status');
         const deviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
+        const FB_REST_URL = 'https://nour-phone-stock1-default-rtdb.europe-west1.firebasedatabase.app/electro_noureddine_main_shop_v1.json';
         let lastSyncId = '';
-        let lastLocalMutationTs = 0;
+        let lastLocalMutationTs = Number(localStorage.getItem(STORAGE_KEYS.LAST_MUTATION_TS) || 0) || 0;
+        let hasPendingSync = localStorage.getItem(STORAGE_KEYS.PENDING_SYNC) === 'true';
+        let activePushPromise = null;
         let shopRef = null;
         let localChannel = null;
 
@@ -1241,7 +1246,14 @@
         function applyRemote(data, fromNetwork = true) {
           if (!data || typeof data !== 'object') return;
           if (data.syncId && data.syncId === lastSyncId) return;
-          if (fromNetwork && lastLocalMutationTs > 0 && (!data.timestamp || data.timestamp < lastLocalMutationTs)) return;
+          if (fromNetwork) {
+            const remoteTs = Number(data.timestamp || 0);
+            if (hasPendingSync || (lastLocalMutationTs > 0 && remoteTs < lastLocalMutationTs)) {
+              // Local device has newer unsynced changes — protect them and push UP to Firebase!
+              if (state.syncToCloud) state.syncToCloud();
+              return;
+            }
+          }
           let changed = false;
 
           if (data.userPins && typeof data.userPins === 'object') {
@@ -1288,6 +1300,10 @@
           }
 
           if (data.syncId) lastSyncId = data.syncId;
+          if (fromNetwork && data.timestamp && Number(data.timestamp) > lastLocalMutationTs) {
+            lastLocalMutationTs = Number(data.timestamp);
+            markLocalSynced(lastLocalMutationTs);
+          }
           if (changed) {
             saveLocalState();
             renderAll();
@@ -1295,9 +1311,23 @@
           }
         }
 
+        function markLocalSynced(ts) {
+          hasPendingSync = false;
+          try {
+            localStorage.setItem(STORAGE_KEYS.PENDING_SYNC, 'false');
+            localStorage.setItem(STORAGE_KEYS.LAST_MUTATION_TS, String(ts));
+          } catch (e) {}
+        }
+
         function pushToCloud() {
-          const nowTs = Date.now();
+          const nowTs = Math.max(Date.now(), lastLocalMutationTs + 1);
           lastLocalMutationTs = nowTs;
+          hasPendingSync = true;
+          try {
+            localStorage.setItem(STORAGE_KEYS.LAST_MUTATION_TS, String(nowTs));
+            localStorage.setItem(STORAGE_KEYS.PENDING_SYNC, 'true');
+          } catch (e) {}
+
           const sid = deviceId + '_' + nowTs.toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           lastSyncId = sid;
           const rawPayload = {
@@ -1311,19 +1341,39 @@
           if (localChannel) {
             try { localChannel.postMessage({ type: 'FULL_SYNC', payload: cleanPayload }); } catch (e) {}
           }
+
+          const restFallback = () => fetch(FB_REST_URL, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cleanPayload)
+          }).then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            markLocalSynced(nowTs);
+            setUI(true, 'سحابة Firebase فورية ☁️⚡');
+          }).catch(err => {
+            console.error('Firebase REST fallback error:', err);
+            setUI(false, 'محفوظ محلياً (بانتظار النت)');
+          });
+
           if (shopRef) {
             try {
-              shopRef.set(cleanPayload).catch((err) => {
-                console.error('Firebase write error:', err);
-                setUI(false, 'وضع محلي');
+              activePushPromise = shopRef.set(cleanPayload).then(() => {
+                markLocalSynced(nowTs);
+                setUI(true, 'سحابة Firebase فورية ☁️⚡');
+              }).catch(err => {
+                console.error('Firebase SDK write error:', err);
+                return restFallback();
               });
             } catch (err) {
-              console.error('Firebase sync call error:', err);
-              setUI(false, 'وضع محلي');
+              activePushPromise = restFallback();
             }
+          } else {
+            activePushPromise = restFallback();
           }
+          return activePushPromise;
         }
         state.syncToCloud = pushToCloud;
+        state.hasPendingSync = () => hasPendingSync;
 
         try {
           if (typeof firebase === 'undefined') { setUI(false, 'وضع محلي'); return; }
@@ -1334,8 +1384,12 @@
           shopRef = db.ref('electro_noureddine_main_shop_v1');
 
           db.ref('.info/connected').on('value', snap => {
-            if (snap.val() === true) setUI(true, 'سحابة Firebase فورية ☁️⚡');
-            else setUI(false, 'وضع محلي');
+            if (snap.val() === true) {
+              setUI(true, 'سحابة Firebase فورية ☁️⚡');
+              if (hasPendingSync) pushToCloud();
+            } else {
+              setUI(false, 'وضع محلي');
+            }
           });
 
           shopRef.on('value', snap => {
@@ -1357,8 +1411,14 @@
 
       // ==================== SAFE CACHE REFRESH ====================
       async function safeRefreshCache() {
-        showToast('جاري مسح الكاش وتحديث التطبيق... 🔄');
+        showToast('جاري حفظ البيانات وتحديث التطبيق... 🔄');
         try {
+          if (state.hasPendingSync && state.hasPendingSync() && state.syncToCloud) {
+            await Promise.race([
+              Promise.resolve(state.syncToCloud()),
+              new Promise(r => setTimeout(r, 1800))
+            ]);
+          }
           if ('caches' in window) {
             const keys = await caches.keys();
             await Promise.all(keys.map(k => caches.delete(k)));
