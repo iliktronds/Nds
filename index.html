@@ -96,7 +96,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow">⚡</div>
           <div class="truncate">
-            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v2.9</span></h1>
+            <h1 class="font-black text-sm sm:text-base leading-tight truncate">إلكترو نور الدين <span class="text-[9px] font-bold bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full mr-1">v3.0</span></h1>
             <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
               <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
               <span id="sync-status">وضع محلي</span>
@@ -1217,57 +1217,16 @@
         document.getElementById('btn-logout')?.addEventListener('click', () => { logoutUser(); showToast('تم تسجيل الخروج 🔒'); });
       }
 
-      // ==================== 2. INSTANT FIREBASE REALTIME SYNC ====================
+      // ==================== 2. INSTANT FIREBASE REALTIME SYNC (v3.0 CLEAN) ====================
       function setupFirebaseSync() {
         const syncDot = document.getElementById('sync-dot');
         const syncStatus = document.getElementById('sync-status');
-        const deviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
         const FB_REST_URL = 'https://nour-phone-stock1-default-rtdb.europe-west1.firebasedatabase.app/electro_noureddine_main_shop_v1.json';
+        const deviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
         let lastSyncId = '';
-        let lastLocalMutationTs = 0;
-        let hasPendingSync = false;
-        let activePushPromise = null;
         let shopRef = null;
         let localChannel = null;
-
-        // Track explicitly deleted IDs so multi-device merges never resurrect deleted records
-        let localDeletedIds = new Set();
-        try {
-          const savedDel = JSON.parse(localStorage.getItem('electro_deleted_ids_v1') || '[]');
-          if (Array.isArray(savedDel)) localDeletedIds = new Set(savedDel);
-        } catch (e) {}
-
-        function recordDeletedId(id) {
-          if (!id) return;
-          localDeletedIds.add(String(id));
-          if (localDeletedIds.size > 300) {
-            const arr = Array.from(localDeletedIds);
-            localDeletedIds = new Set(arr.slice(arr.length - 300));
-          }
-          try { localStorage.setItem('electro_deleted_ids_v1', JSON.stringify(Array.from(localDeletedIds))); } catch (e) {}
-        }
-
-        function mergeArraysById(localArr, remoteArr, preferLocal) {
-          const l = Array.isArray(localArr) ? localArr.filter(x => x && typeof x === 'object') : [];
-          const r = Array.isArray(remoteArr) ? remoteArr.filter(x => x && typeof x === 'object') : [];
-          const map = new Map();
-          const order = [];
-          const addItem = (item, fromLocal) => {
-            const id = item.id != null ? String(item.id) : null;
-            if (!id) { order.push(item); return; }
-            if (localDeletedIds.has(id)) return;
-            if (!map.has(id)) {
-              map.set(id, item);
-              order.push(id);
-            } else if (preferLocal === fromLocal) {
-              map.set(id, item);
-            }
-          };
-          // Put remote first so when preferLocal=true, local edits win on matching IDs
-          r.forEach(item => addItem(item, false));
-          l.forEach(item => addItem(item, true));
-          return order.map(k => (typeof k === 'string' ? map.get(k) : k)).filter(Boolean);
-        }
+        let isWriting = false;
 
         try {
           if (typeof BroadcastChannel !== 'undefined') {
@@ -1283,17 +1242,16 @@
           if (syncStatus) syncStatus.textContent = label;
         }
 
+        const toArr = v => Array.isArray(v)
+          ? v.filter(x => x && typeof x === 'object')
+          : (v && typeof v === 'object' ? Object.values(v).filter(x => x && typeof x === 'object') : null);
+
         function applyRemote(data, fromNetwork = true) {
           if (!data || typeof data !== 'object') return;
           if (data.syncId && data.syncId === lastSyncId) return;
-          // Merge remote deletedIds so deletions propagate across devices too
-          if (Array.isArray(data.deletedIds)) {
-            data.deletedIds.forEach(id => { if (id) localDeletedIds.add(String(id)); });
-            try { localStorage.setItem('electro_deleted_ids_v1', JSON.stringify(Array.from(localDeletedIds).slice(-300))); } catch (e) {}
-          }
-          const keepLocalOnConflict = Boolean(fromNetwork && hasPendingSync);
-          let changed = false;
+          if (isWriting && fromNetwork) return;
 
+          let changed = false;
           if (data.userPins && typeof data.userPins === 'object') {
             const merged = Object.assign({}, DEFAULT_USER_PINS, data.userPins);
             if (JSON.stringify(merged) !== JSON.stringify(state.userPins)) { state.userPins = merged; changed = true; }
@@ -1306,40 +1264,25 @@
             state.presets = data.presets; changed = true;
           }
 
-          const toArr = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : (v && typeof v === 'object' ? Object.values(v).filter(x => x && typeof x === 'object') : null);
           const hasSnapshot = Boolean(data.syncId || data.timestamp);
 
           const rSales = toArr(data.sales) ?? (hasSnapshot ? [] : null);
-          if (rSales !== null) {
-            const mergedSales = keepLocalOnConflict ? mergeArraysById(state.sales, rSales, true) : mergeArraysById(rSales, state.sales, true);
-            const filteredSales = mergedSales.filter(x => !localDeletedIds.has(String(x.id)));
-            if (JSON.stringify(filteredSales) !== JSON.stringify(state.sales)) { state.sales = filteredSales; changed = true; }
-          }
+          if (rSales !== null && JSON.stringify(rSales) !== JSON.stringify(state.sales)) { state.sales = rSales; changed = true; }
 
           const rStock = toArr(data.stockNeeds) ?? (hasSnapshot ? [] : null);
-          if (rStock !== null) {
-            const mergedStock = keepLocalOnConflict ? mergeArraysById(state.stockNeeds, rStock, true) : mergeArraysById(rStock, state.stockNeeds, true);
-            const filteredStock = mergedStock.filter(x => !localDeletedIds.has(String(x.id)));
-            if (JSON.stringify(filteredStock) !== JSON.stringify(state.stockNeeds)) { state.stockNeeds = filteredStock; changed = true; }
-          }
+          if (rStock !== null && JSON.stringify(rStock) !== JSON.stringify(state.stockNeeds)) { state.stockNeeds = rStock; changed = true; }
 
           const rInv = toArr(data.inventory) ?? (hasSnapshot ? [] : null);
-          if (rInv !== null) {
-            const mergedInv = keepLocalOnConflict ? mergeArraysById(state.inventory, rInv, true) : mergeArraysById(rInv, state.inventory, true);
-            const filteredInv = mergedInv.filter(x => !localDeletedIds.has(String(x.id)));
-            if (JSON.stringify(filteredInv) !== JSON.stringify(state.inventory)) { state.inventory = filteredInv; changed = true; }
-          }
+          if (rInv !== null && JSON.stringify(rInv) !== JSON.stringify(state.inventory)) { state.inventory = rInv; changed = true; }
 
           const rCust = toArr(data.creditCustomers) ?? (hasSnapshot ? [] : null);
           if (rCust !== null) {
             rCust.forEach(c => {
               if (!c.id) c.id = 'CRD-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
               c.items = toArr(c.items) || [];
+              updateCustomerTotals(c);
             });
-            const mergedCust = keepLocalOnConflict ? mergeArraysById(state.creditCustomers, rCust, true) : mergeArraysById(rCust, state.creditCustomers, true);
-            const filteredCust = mergedCust.filter(x => !localDeletedIds.has(String(x.id)));
-            filteredCust.forEach(updateCustomerTotals);
-            if (JSON.stringify(filteredCust) !== JSON.stringify(state.creditCustomers)) { state.creditCustomers = filteredCust; changed = true; }
+            if (JSON.stringify(rCust) !== JSON.stringify(state.creditCustomers)) { state.creditCustomers = rCust; changed = true; }
           }
 
           const rSupp = toArr(data.debtSuppliers) ?? (hasSnapshot ? [] : null);
@@ -1347,53 +1290,31 @@
             rSupp.forEach(d => {
               if (!d.id) d.id = 'DBT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
               d.items = toArr(d.items) || [];
+              updateSupplierTotals(d);
             });
-            const mergedSupp = keepLocalOnConflict ? mergeArraysById(state.debtSuppliers, rSupp, true) : mergeArraysById(rSupp, state.debtSuppliers, true);
-            const filteredSupp = mergedSupp.filter(x => !localDeletedIds.has(String(x.id)));
-            filteredSupp.forEach(updateSupplierTotals);
-            if (JSON.stringify(filteredSupp) !== JSON.stringify(state.debtSuppliers)) { state.debtSuppliers = filteredSupp; changed = true; }
+            if (JSON.stringify(rSupp) !== JSON.stringify(state.debtSuppliers)) { state.debtSuppliers = rSupp; changed = true; }
           }
 
           if (data.syncId) lastSyncId = data.syncId;
-          if (fromNetwork && data.timestamp && Number(data.timestamp) > lastLocalMutationTs) {
-            lastLocalMutationTs = Number(data.timestamp);
-            markLocalSynced(lastLocalMutationTs);
-          }
           if (changed) {
             saveLocalState();
             renderAll();
-            if (fromNetwork && state.activeUser) showToast(`تحديث فوري من Firebase${data.updatedBy ? ' (' + data.updatedBy + ')' : ''} ⚡☁️`);
+            if (fromNetwork && state.activeUser) {
+              showToast(`تحديث فوري من Firebase${data.updatedBy ? ' (' + data.updatedBy + ')' : ''} ⚡☁️`);
+            }
           }
-          // If this device had local items merged in that weren't in the remote snapshot, push them up so both phones match!
-          if (fromNetwork && hasPendingSync && state.syncToCloud) {
-            state.syncToCloud();
-          }
-        }
-
-        function markLocalSynced(ts) {
-          hasPendingSync = false;
-          try {
-            localStorage.setItem(STORAGE_KEYS.PENDING_SYNC, 'false');
-            localStorage.setItem(STORAGE_KEYS.LAST_MUTATION_TS, String(ts));
-          } catch (e) {}
         }
 
         function pushToCloud() {
-          const nowTs = Math.max(Date.now(), lastLocalMutationTs + 1);
-          lastLocalMutationTs = nowTs;
-          hasPendingSync = true;
-          try {
-            localStorage.setItem(STORAGE_KEYS.LAST_MUTATION_TS, String(nowTs));
-            localStorage.setItem(STORAGE_KEYS.PENDING_SYNC, 'true');
-          } catch (e) {}
-
+          const nowTs = Date.now();
           const sid = deviceId + '_' + nowTs.toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           lastSyncId = sid;
+          isWriting = true;
+
           const rawPayload = {
             sales: state.sales, stockNeeds: state.stockNeeds, inventory: state.inventory,
             creditCustomers: state.creditCustomers, debtSuppliers: state.debtSuppliers,
             presets: state.presets, wholesaleCatalog: state.wholesaleCatalog, userPins: state.userPins,
-            deletedIds: Array.from(localDeletedIds).slice(-300),
             updatedBy: state.activeUser || 'المحل', deviceId, syncId: sid, timestamp: nowTs
           };
           const cleanPayload = JSON.parse(JSON.stringify(rawPayload));
@@ -1402,43 +1323,58 @@
             try { localChannel.postMessage({ type: 'FULL_SYNC', payload: cleanPayload }); } catch (e) {}
           }
 
+          const finishWrite = (ok, errMsg) => {
+            isWriting = false;
+            if (ok) {
+              setUI(true, 'سحابة Firebase فورية ☁️⚡');
+            } else {
+              setUI(false, 'تعذّر الرفع للسحابة');
+              showToast('تنبيه: لم يتم الرفع للسحابة (' + (errMsg || 'تحقق من الإنترنت') + ')', true);
+            }
+          };
+
           const restFallback = () => fetch(FB_REST_URL, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(cleanPayload)
           }).then(res => {
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            markLocalSynced(nowTs);
-            setUI(true, 'سحابة Firebase فورية ☁️⚡');
-          }).catch(err => {
-            hasPendingSync = false;
-            console.error('Firebase REST fallback error:', err);
-            setUI(false, 'محفوظ محلياً (بانتظار النت)');
-          });
+            finishWrite(true);
+          }).catch(err => finishWrite(false, err && err.message));
 
           if (shopRef) {
             try {
-              activePushPromise = shopRef.set(cleanPayload).then(() => {
-                markLocalSynced(nowTs);
-                setUI(true, 'سحابة Firebase فورية ☁️⚡');
-              }).catch(err => {
-                console.error('Firebase SDK write error:', err);
-                return restFallback();
-              });
+              return shopRef.set(cleanPayload)
+                .then(() => finishWrite(true))
+                .catch(err => {
+                  console.error('Firebase set error:', err);
+                  return restFallback();
+                });
             } catch (err) {
-              activePushPromise = restFallback();
+              return restFallback();
             }
-          } else {
-            activePushPromise = restFallback();
           }
-          return activePushPromise;
+          return restFallback();
         }
+
+        function pullFreshFromCloud() {
+          fetch(FB_REST_URL + '?t=' + Date.now(), { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && typeof d === 'object') applyRemote(d, true); })
+            .catch(() => {});
+        }
+
         state.syncToCloud = pushToCloud;
-        state.hasPendingSync = () => hasPendingSync;
-        state.markDeleted = recordDeletedId;
+        state.pullFromCloud = pullFreshFromCloud;
+        state.hasPendingSync = () => isWriting;
+        state.markDeleted = () => {};
 
         try {
-          if (typeof firebase === 'undefined') { setUI(false, 'وضع محلي'); return; }
+          if (typeof firebase === 'undefined') {
+            setUI(false, 'وضع محلي (REST)');
+            pullFreshFromCloud();
+            return;
+          }
           if (!firebase.apps.length) {
             firebase.initializeApp({ databaseURL: 'https://nour-phone-stock1-default-rtdb.europe-west1.firebasedatabase.app' });
           }
@@ -1446,28 +1382,34 @@
           shopRef = db.ref('electro_noureddine_main_shop_v1');
 
           db.ref('.info/connected').on('value', snap => {
-            if (snap.val() === true) {
-              setUI(true, 'سحابة Firebase فورية ☁️⚡');
-              if (hasPendingSync) pushToCloud();
-            } else {
-              setUI(false, 'وضع محلي');
-            }
+            if (snap.val() === true) setUI(true, 'سحابة Firebase فورية ☁️⚡');
+            else setUI(false, 'وضع محلي');
           });
 
           shopRef.on('value', snap => {
             const val = snap.val();
             if (val && typeof val === 'object') {
-              if (val.deviceId === deviceId && val.syncId === lastSyncId) return;
+              if (val.syncId && val.syncId === lastSyncId) return;
               applyRemote(val, true);
             } else if (val === null) {
               if (state.sales.length || state.stockNeeds.length || state.creditCustomers.length || state.debtSuppliers.length) {
                 pushToCloud();
               }
             }
-          }, () => setUI(false, 'وضع محلي'));
+          }, err => {
+            console.error('Firebase listen error:', err);
+            setUI(false, 'خطأ في اتصال Firebase');
+          });
+
+          // Whenever the user unlocks the phone or returns to the tab, pull the latest live copy immediately
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') pullFreshFromCloud();
+          });
+          window.addEventListener('focus', pullFreshFromCloud);
         } catch (err) {
-          console.error('Firebase error:', err);
+          console.error('Firebase init error:', err);
           setUI(false, 'وضع محلي');
+          pullFreshFromCloud();
         }
       }
 
@@ -2580,7 +2522,7 @@
 
       // ==================== BOOTSTRAP ====================
       function init() {
-        try { localStorage.removeItem(STORAGE_KEYS.PENDING_SYNC); localStorage.removeItem(STORAGE_KEYS.LAST_MUTATION_TS); } catch (e) {}
+        try { localStorage.removeItem('electro_deleted_ids_v1'); } catch (e) {}
         loadLocalData();
         setupLoginGate();
         setupEvents();
